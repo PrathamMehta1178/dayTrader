@@ -15,7 +15,7 @@ in parallel with subagents in worktrees.
    side = **0.14R per trade**, ~5x the raw edge (-0.026R). ORB: 0.06R.
 2. **Stops sit inside noise.** Daily MFE and MAE are both ~2.3R (VWAP). 50% of stopped VWAP trades were
    +0.5R first, 28% were +1R. Re-targeting exits alone (0.5R-2R) leaves avg R ~0: exits are not the lever.
-3. **VWAP entry signal is informative:** -0.03R vs -0.47R for random entries with identical exits.
+3. ~~VWAP entry signal is informative~~ **Corrected by R0:** that comparison let random entries land *before* the signal. With the clean baseline (entries at/after the signal, same costs), the strategies do **worse** than random later entries (edge -0.070R [-0.135, -0.009] on the mega-cap set): entries are too early ("catching a falling knife").
 4. **ORB looked no better than random**, but that random baseline allowed entries *before* the breakout
    (biased in random's favour). Needs a clean baseline before judging.
 5. **Next-bar-open entry costs ~0R** (-0.001R); the label/backtest mismatch suspected earlier is not the issue.
