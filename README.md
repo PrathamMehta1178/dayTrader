@@ -1,5 +1,7 @@
 # dayTrader
 
+[![CI](https://github.com/PrathamMehta1178/dayTrader/actions/workflows/ci.yml/badge.svg)](https://github.com/PrathamMehta1178/dayTrader/actions/workflows/ci.yml)
+
 A human-in-the-loop day trading assistant. The bot scans US stocks during market hours and proposes
 trades. For each one it shows the full decision trail: which rules fired and with what values, what the
 ML model thinks and why, how the position was sized, and a plain-English rationale. A human trader
