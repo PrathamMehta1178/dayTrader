@@ -56,7 +56,7 @@ Alpaca market data ──► rule strategies ──► ML scorer ──► risk 
 
 ## Roadmap
 
-Each phase is a [milestone](../../milestones); progress is tracked on the project board.
+Each phase is a [milestone](../../milestones); progress is tracked on the [project board](https://github.com/users/PrathamMehta1178/projects/1).
 
 - **Phase 0: Foundation.** Repo, tooling, config, CI, setup docs.
 - **Phase 1: Data & signals.** Historical data, indicators, two rule strategies, `daytrader scan` CLI.
