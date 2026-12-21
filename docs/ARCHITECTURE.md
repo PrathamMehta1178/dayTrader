@@ -9,7 +9,7 @@ Project folder is empty — greenfield. Machine: 32 GB RAM, Intel Arc 140V, Pyth
 for LightGBM/SHAP wheel support), Node 24, git. Ollama not installed yet.
 
 ## Key design decisions
-- **Paper trading by default.** Live orders require `TRADING_MODE=live` *and* a confirm flag.
+- **Fake money only (paper trading), by design.** No real-money mode exists. `broker.py` is the only module that creates an Alpaca trading client and always uses `paper=True`; live keys (prefix `AK`) are refused; a test enforces both. The dashboard shows a permanent PAPER TRADING banner.
 - **Pipeline:** market data → rule strategies find setups (each emits a list of checks with values) →
   ML meta-model scores each setup (P(hit target before stop)), with SHAP top contributors →
   risk engine sizes/blocks → Ollama writes a rationale from the structured trail (LLM explains, never decides) →
@@ -33,7 +33,8 @@ backend/daytrader/
   risk.py              sizing, max daily loss, max positions, PDT awareness, EOD flatten
   explain/ollama.py    rationale generation
   proposals/           models (SQLAlchemy), service (state machine), engine (live loop)
-  execution/alpaca.py  bracket orders, order/position sync
+  broker.py            paper-only Alpaca trading client (single entry point)
+  execution/alpaca.py  bracket orders, order/position sync (via broker.py)
   notify/email.py      Gmail SMTP (app password)
   backtest.py          replay history through same strategy+ML+risk code
   api/                 FastAPI REST + websocket

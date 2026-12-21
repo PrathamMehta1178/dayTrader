@@ -5,8 +5,12 @@ trades. For each one it shows the full decision trail: which rules fired and wit
 ML model thinks and why, how the position was sized, and a plain-English rationale. A human trader
 reviews each proposal and approves or rejects it. Only approved trades are sent to the broker.
 
-> **Status: early development.** Paper trading only. Nothing here is financial advice. Day trading
-> carries substantial risk of loss.
+> **Fake money only, by design.** dayTrader trades exclusively in an Alpaca *paper* account: a
+> simulated balance that fills against real market prices. There is no setting to enable real-money
+> trading, live API keys are refused at startup, and a test fails if any code tries to create a
+> non-paper client. Nothing here is financial advice.
+>
+> **Status:** early development.
 
 ## How it works
 

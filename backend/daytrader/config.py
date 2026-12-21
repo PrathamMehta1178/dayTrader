@@ -12,8 +12,6 @@ class Settings(BaseSettings):
 
     alpaca_api_key: str = ""
     alpaca_secret_key: str = ""
-    trading_mode: str = "paper"
-    live_trading_confirmed: str = "no"
 
     watchlist: str = "AAPL,MSFT,NVDA,AMD,TSLA,META,AMZN,SPY,QQQ"
 
@@ -33,10 +31,6 @@ class Settings(BaseSettings):
     @property
     def symbols(self) -> list[str]:
         return [s.strip().upper() for s in self.watchlist.split(",") if s.strip()]
-
-    @property
-    def is_paper(self) -> bool:
-        return not (self.trading_mode == "live" and self.live_trading_confirmed == "yes")
 
 
 @lru_cache
