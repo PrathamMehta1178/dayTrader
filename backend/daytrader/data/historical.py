@@ -1,0 +1,100 @@
+"""Historical 1-minute bars from Alpaca, cached per symbol per day as parquet.
+
+The free Alpaca plan serves SIP (all-exchange) historical bars as long as the request
+ends more than 15 minutes ago, which is what we want for backtests and training.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+import pandas as pd
+
+from ..config import get_settings
+
+NY = "America/New_York"
+COLS = ["open", "high", "low", "close", "volume"]
+
+
+def _client():
+    from alpaca.data.historical import StockHistoricalDataClient
+
+    s = get_settings()
+    if not s.alpaca_api_key:
+        raise RuntimeError("ALPACA_API_KEY is not set. Copy .env.example to .env and add your paper keys.")
+    return StockHistoricalDataClient(s.alpaca_api_key, s.alpaca_secret_key)
+
+
+def regular_hours(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df
+    t = df.index.time
+    return df[(t >= time(9, 30)) & (t < time(16, 0))]
+
+
+def _cache_path(symbol: str, d: date) -> Path:
+    return get_settings().cache_dir / symbol / f"{d.isoformat()}.parquet"
+
+
+def _fetch(symbol: str, start: date, end: date) -> pd.DataFrame:
+    from alpaca.data.enums import DataFeed
+    from alpaca.data.requests import StockBarsRequest
+    from alpaca.data.timeframe import TimeFrame
+
+    start_dt = pd.Timestamp(datetime.combine(start, time(9, 30)), tz=NY)
+    end_dt = min(
+        pd.Timestamp(datetime.combine(end, time(16, 0)), tz=NY),
+        pd.Timestamp.now(tz=NY) - pd.Timedelta(minutes=16),
+    )
+    req = StockBarsRequest(
+        symbol_or_symbols=symbol,
+        timeframe=TimeFrame.Minute,
+        start=start_dt.to_pydatetime(),
+        end=end_dt.to_pydatetime(),
+        feed=DataFeed.SIP,
+    )
+    bars = _client().get_stock_bars(req).df
+    if bars.empty:
+        return pd.DataFrame(columns=COLS, index=pd.DatetimeIndex([], tz=NY))
+    if isinstance(bars.index, pd.MultiIndex):
+        bars = bars.xs(symbol, level="symbol")
+    bars.index = bars.index.tz_convert(NY)
+    return regular_hours(bars[COLS].astype(float))
+
+
+def get_bars(symbol: str, start: date, end: date, use_cache: bool = True) -> pd.DataFrame:
+    """1-minute regular-hours bars for [start, end] inclusive."""
+    today = pd.Timestamp.now(tz=NY).date()
+    days = [d.date() for d in pd.bdate_range(start, end)]
+    missing = [d for d in days if not (use_cache and _cache_path(symbol, d).exists())]
+
+    if missing:
+        fetched = _fetch(symbol, min(missing), max(missing))
+        by_day = {d: g for d, g in fetched.groupby(fetched.index.date)} if not fetched.empty else {}
+        for d in missing:
+            if d >= today:
+                continue  # never cache a session that may still be in progress
+            p = _cache_path(symbol, d)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            by_day.get(d, fetched.iloc[0:0]).to_parquet(p)
+    else:
+        by_day = {}
+
+    frames = []
+    for d in days:
+        p = _cache_path(symbol, d)
+        if d in by_day:
+            frames.append(by_day[d])
+        elif p.exists():
+            frames.append(pd.read_parquet(p))
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        return pd.DataFrame(columns=COLS, index=pd.DatetimeIndex([], tz=NY))
+    return pd.concat(frames).sort_index()
+
+
+def get_bars_with_history(symbol: str, day: date, history_days: int = 20) -> pd.DataFrame:
+    """Bars for `day` plus enough prior sessions to warm up relative-volume baselines."""
+    start = day - timedelta(days=int(history_days * 1.5) + 5)
+    return get_bars(symbol, start, day)

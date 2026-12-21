@@ -1,0 +1,22 @@
+name: Feature
+description: A piece of planned functionality
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this adds and why it matters for the trader.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      value: |
+        - [ ]
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we verify it works.
