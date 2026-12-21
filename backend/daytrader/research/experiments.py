@@ -131,3 +131,19 @@ def run(name: str, workers: int = 1, rebuild: bool = False, include_holdout: boo
     s = summarize(ds, include_holdout=include_holdout)
     log_result(e, s, include_holdout)
     return e, ds, s
+
+
+def _load_track_modules() -> None:
+    """Each research track registers its experiments in its own module, research/exp_<track>.py,
+    so parallel branches never edit the same file. They are imported here automatically."""
+    import importlib
+    import pkgutil
+
+    from . import __name__ as pkg, __path__ as pkg_path
+
+    for m in pkgutil.iter_modules(pkg_path):
+        if m.name.startswith("exp_"):
+            importlib.import_module(f"{pkg}.{m.name}")
+
+
+_load_track_modules()
