@@ -27,6 +27,7 @@ def random_baseline(
     rng: np.random.Generator,
     draws: int = 3,
     min_minutes_to_close: int = 30,
+    exit_policy=None,
 ) -> float:
     """Mean net R of `draws` random same-day entries at/after the signal. NaN if none possible."""
     i = df.index.get_loc(setup.timestamp)
@@ -58,7 +59,7 @@ def random_baseline(
             checks=[],
         )
         bps = cost.slippage_bps(None if atr_pct is None else float(atr_pct[j]))
-        fill = simulate_fill(s, df, slippage_bps=bps)
+        fill = simulate_fill(s, df, slippage_bps=bps, exit_policy=exit_policy)
         if isinstance(fill, str):
             continue
         out.append(fill.pnl_per_share / risk)
