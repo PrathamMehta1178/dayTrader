@@ -71,6 +71,35 @@ in parallel with subagents in worktrees.
 - Re-running the y2026 dataset through the new harness reproduces the diagnosis numbers above (sanity).
 - Each track's PR includes its standard report vs the R0 baseline; CI green; I review before merging.
 
+## How to run an experiment
+
+```bash
+cd backend
+uv run daytrader research list                 # registered experiments
+uv run daytrader research run baseline         # build (cached) + net-of-cost report on the DEV period
+```
+
+1. **Register** an experiment in `daytrader/research/experiments.py` with `register(Experiment(...))`:
+   strategies (with params), cost model, dates, universe. Keep old ones so results stay reproducible.
+2. **Pre-register the hypothesis** in the log below *before* running it ("stretch cap at 6 ATR should
+   cut trend-day losses"). Hypotheses written after seeing results don't count.
+3. **Run** it. Each run appends a row to `docs/experiments.csv` (git sha, net R with CI, edge vs baseline,
+   months positive). Every run is logged, including the failures, so we know how many things were tried.
+4. **Never pass `--final`** (the locked holdout, 2026-10-01 onward) except for a candidate that already
+   meets the success criteria on dev. That look happens once.
+
+What the report means:
+- **net R**: per trade, after entering at the next bar's open and paying costs (`daytrader/costs.py`:
+  max(2 bps, 10% of 1-min ATR) per side; target exits pay none). R is in planned risk per share.
+- **[lo, hi]**: 95% confidence interval from a bootstrap that resamples whole trading days.
+  If it includes 0, the result is not distinguishable from luck.
+- **edge vs baseline**: net R minus the clean random-entry baseline (same side, stop %, RR; entries only at
+  or after the signal, same day). Positive means the entry timing carries information.
+
+Data: 109 liquid symbols (`research_universe.json`, built by `daytrader research universe`), split-adjusted
+SIP minute bars from 2023-11 cached by `daytrader research backfill`. Caveat: survivorship bias (the list
+is today's liquid names).
+
 ## Experiment log
 
 | date | experiment | trades | net avg R (95% CI) | vs baseline | notes |

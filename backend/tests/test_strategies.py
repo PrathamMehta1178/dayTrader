@@ -53,3 +53,23 @@ def test_vwap_reversion_long(hist):
     assert s.side == "long" and s.stop < s.entry < s.target
     assert s.reward_risk >= 1.5
     assert s.features["stretch_atr"] < -3
+
+
+def test_prefilter_never_changes_results():
+    """Real-ish random walk over many days: scan with and without the prefilter must agree."""
+    from daytrader.strategies import default_strategies
+
+    from .conftest import history
+
+    rng = np.random.default_rng(3)
+    days = pd.bdate_range("2026-11-02", periods=15)
+    frames = []
+    for d in days:
+        steps = rng.normal(0, 0.08, 390) + np.where(rng.random(390) < 0.02, rng.normal(0, 0.8, 390), 0)
+        frames.append(make_day(d.date().isoformat(), 100 + np.cumsum(steps), volume=rng.uniform(300, 4000, 390)))
+    df = prepare(pd.concat([history(end="2026-11-02")] + frames))
+    for strat in default_strategies():
+        fast = strat.scan(df, "T")
+        slow = strat.scan(df, "T", use_prefilter=False)
+        assert [(s.timestamp, s.side) for s in fast] == [(s.timestamp, s.side) for s in slow]
+    assert sum(len(st.scan(df, "T")) for st in default_strategies()) > 0

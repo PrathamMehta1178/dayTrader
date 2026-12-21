@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from .base import CheckList, Setup, Strategy, base_features
@@ -29,6 +30,18 @@ class OpeningRangeBreakout(Strategy):
 
     def __init__(self, params: ORBParams | None = None) -> None:
         self.p = params or ORBParams()
+
+    def prefilter(self, df: pd.DataFrame) -> np.ndarray:
+        same_day = np.r_[False, df.index.date[1:] == df.index.date[:-1]]
+        m = df["minutes_since_open"]
+        prev_close = df["close"].shift(1)
+        prev_hi = df["or_high"].shift(1).fillna(df["or_high"])
+        prev_lo = df["or_low"].shift(1).fillna(df["or_low"])
+        cross = ((df["close"] > df["or_high"]) & (prev_close <= prev_hi)) | (
+            (df["close"] < df["or_low"]) & (prev_close >= prev_lo)
+        )
+        ok = df["or_high"].notna() & (m >= self.p.or_minutes) & (m <= self.p.last_entry_minute) & cross
+        return same_day & ok.to_numpy()
 
     def evaluate(self, df: pd.DataFrame, i: int, symbol: str) -> Setup | None:
         row, prev = df.iloc[i], df.iloc[i - 1]

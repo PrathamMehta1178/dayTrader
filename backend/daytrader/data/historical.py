@@ -33,12 +33,15 @@ def regular_hours(df: pd.DataFrame) -> pd.DataFrame:
     return df[(t >= time(9, 30)) & (t < time(16, 0))]
 
 
+ADJUSTMENT = "split"  # split-adjusted, so volume/price series stay continuous across splits
+
+
 def _cache_path(symbol: str, d: date, feed: str = "sip") -> Path:
-    return get_settings().cache_dir / feed / symbol / f"{d.isoformat()}.parquet"
+    return get_settings().cache_dir / f"{feed}_{ADJUSTMENT}" / symbol / f"{d.isoformat()}.parquet"
 
 
 def _fetch(symbol: str, start: date, end: date, feed: str = "sip") -> pd.DataFrame:
-    from alpaca.data.enums import DataFeed
+    from alpaca.data.enums import Adjustment, DataFeed
     from alpaca.data.requests import StockBarsRequest
     from alpaca.data.timeframe import TimeFrame
 
@@ -52,6 +55,7 @@ def _fetch(symbol: str, start: date, end: date, feed: str = "sip") -> pd.DataFra
         start=start_dt.to_pydatetime(),
         end=end_dt.to_pydatetime(),
         feed=DataFeed.SIP if feed == "sip" else DataFeed.IEX,
+        adjustment=Adjustment(ADJUSTMENT),
     )
     bars = _client().get_stock_bars(req).df
     if bars.empty:

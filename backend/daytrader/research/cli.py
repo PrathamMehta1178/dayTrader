@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+import time
+from datetime import date
+
+import typer
+from rich.console import Console
+
+app = typer.Typer(help="Edge research: universe, data backfill, experiments", no_args_is_help=True)
+console = Console()
+
+
+@app.command()
+def universe(
+    start: str = typer.Option("2024-01-02", help="Start of the stats window"),
+    end: str = typer.Option("2026-12-18", help="End of the stats window"),
+) -> None:
+    """Filter the candidate list to liquid names and save research_universe.json."""
+    from .universe import CANDIDATES, build_universe
+
+    syms = build_universe(date.fromisoformat(start), date.fromisoformat(end))
+    console.print(f"{len(syms)} of {len(CANDIDATES)} candidates pass the liquidity filter:")
+    console.print(", ".join(syms))
+    dropped = sorted(set(CANDIDATES) - set(syms))
+    if dropped:
+        console.print(f"[dim]Dropped: {', '.join(dropped)}[/]")
+
+
+@app.command()
+def backfill(
+    start: str = typer.Option("2023-11-15", help="First day (includes warm-up before 2024)"),
+    end: str = typer.Option("2026-12-18", help="Last day"),
+    symbols: str = typer.Option("", help="Comma-separated; defaults to the research universe"),
+) -> None:
+    """Download and cache 1-minute split-adjusted SIP bars for the research universe."""
+    from ..data.calendar import sessions
+    from ..data.historical import get_bars
+    from .universe import load_universe
+
+    s, e = date.fromisoformat(start), date.fromisoformat(end)
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or load_universe()
+    sessions(s, e)  # warm the calendar cache once
+    t0 = time.time()
+    failed = []
+    for k, sym in enumerate(syms, 1):
+        try:
+            bars = get_bars(sym, s, e)
+            print(f"[{k}/{len(syms)}] {sym}: {len(bars):,} bars ({time.time() - t0:.0f}s elapsed)", flush=True)
+        except Exception as exc:  # keep going; report at the end
+            failed.append(sym)
+            print(f"[{k}/{len(syms)}] {sym}: FAILED {exc!r}", flush=True)
+    print(f"Done in {time.time() - t0:.0f}s. Failed: {failed or 'none'}", flush=True)
+
+
+@app.command("list")
+def list_experiments() -> None:
+    """List registered experiments."""
+    from .experiments import REGISTRY, dataset_path
+
+    for e in REGISTRY.values():
+        cached = "cached" if dataset_path(e.name).exists() else "not built"
+        console.print(f"[bold]{e.name}[/] ({cached}): {e.description}")
+
+
+@app.command()
+def run(
+    name: str = typer.Argument(..., help="Experiment name (see `research list`)"),
+    workers: int = typer.Option(6, help="Parallel processes for building the dataset"),
+    rebuild: bool = typer.Option(False, help="Rebuild the dataset even if cached"),
+    final: bool = typer.Option(False, "--final", help="Include the LOCKED holdout (2026-10-01+). Use once, at the end."),
+) -> None:
+    """Build (or load) an experiment's dataset and print the standard net-of-cost report."""
+    from .experiments import run as run_experiment
+    from .report import HOLDOUT_START, print_summary
+
+    if final:
+        console.print(f"[bold red]Including the locked holdout ({HOLDOUT_START} onward).[/] This is logged.")
+    t0 = time.time()
+    with console.status(f"Running {name}...") as status:
+        e, ds, s = run_experiment(
+            name, workers=workers, rebuild=rebuild, include_holdout=final,
+            progress=lambda sym: status.update(f"Running {name}: {sym}"),
+        )
+    print_summary(s, console, title=f"{e.name}: {e.description}")
+    console.print(f"[dim]{len(ds)} setups total, {time.time() - t0:.0f}s. Logged to docs/experiments.csv[/]")
