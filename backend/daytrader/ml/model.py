@@ -1,0 +1,132 @@
+"""Model registry and scoring with SHAP explanations.
+
+Each trained model lives in backend/models/<version>/ as model.txt (LightGBM booster) plus
+meta.json (features, threshold, training window, evaluation report). models/latest.txt names
+the default version. Proposals record which version scored them.
+
+SHAP values come from LightGBM's built-in TreeSHAP (`pred_contrib=True`): one contribution per
+feature in log-odds space, plus a bias term; they sum exactly to the model's raw output.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+import lightgbm as lgb
+import numpy as np
+import pandas as pd
+
+from ..config import BACKEND
+from .features import FEATURE_LABELS, FEATURES
+
+MODEL_DIR = BACKEND / "models"
+
+
+@dataclass
+class Contribution:
+    feature: str
+    label: str
+    value: float | None
+    contribution: float  # log-odds; positive pushes toward "target first"
+
+
+@dataclass
+class MLResult:
+    probability: float
+    expected_r: float
+    threshold: float
+    passed: bool
+    model_version: str
+    contributions: list[Contribution] = field(default_factory=list)
+    base_value: float = 0.0
+
+    @property
+    def score(self) -> float:
+        return self.expected_r
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["score"] = self.score  # key the proposal store copies into its column
+        return d
+
+
+def new_version() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def save_model(model: lgb.LGBMClassifier, report: dict, dataset_name: str, version: str | None = None) -> Path:
+    version = version or new_version()
+    d = MODEL_DIR / version
+    d.mkdir(parents=True, exist_ok=True)
+    model.booster_.save_model(str(d / "model.txt"))
+    meta = {
+        "version": version,
+        "features": FEATURES,
+        "threshold": report["threshold"],
+        "dataset": dataset_name,
+        "created_at": datetime.now().isoformat(),
+        "report": report,
+    }
+    (d / "meta.json").write_text(json.dumps(meta, indent=2, default=_json_default))
+    (MODEL_DIR / "latest.txt").write_text(version)
+    return d
+
+
+def _json_default(o):
+    if isinstance(o, (np.floating, np.integer)):
+        return o.item()
+    return str(o)
+
+
+def latest_version() -> str | None:
+    f = MODEL_DIR / "latest.txt"
+    return f.read_text().strip() if f.exists() else None
+
+
+class Scorer:
+    def __init__(self, booster: lgb.Booster, meta: dict) -> None:
+        self.booster = booster
+        self.meta = meta
+        self.features: list[str] = meta["features"]
+        self.threshold: float = float(meta["threshold"])
+        self.version: str = meta["version"]
+
+    @classmethod
+    def load(cls, version: str | None = None) -> Scorer:
+        version = version or latest_version()
+        if not version:
+            raise FileNotFoundError("No trained model. Run `daytrader train` first.")
+        d = MODEL_DIR / version
+        meta = json.loads((d / "meta.json").read_text())
+        return cls(lgb.Booster(model_file=str(d / "model.txt")), meta)
+
+    def score_features(self, feats: dict[str, float], top_n: int = 6) -> MLResult:
+        x = pd.DataFrame([[feats.get(k, np.nan) for k in self.features]], columns=self.features, dtype=float)
+        contrib = self.booster.predict(x, pred_contrib=True)[0]
+        raw = float(contrib.sum())
+        p = 1.0 / (1.0 + math.exp(-raw))
+        rr = feats.get("reward_risk", float("nan"))
+        er = p * rr - (1 - p)
+        order = np.argsort(-np.abs(contrib[:-1]))[:top_n]
+        contributions = [
+            Contribution(
+                feature=self.features[j],
+                label=FEATURE_LABELS.get(self.features[j], self.features[j]),
+                value=None if pd.isna(x.iat[0, j]) else round(float(x.iat[0, j]), 4),
+                contribution=round(float(contrib[j]), 4),
+            )
+            for j in order
+        ]
+        return MLResult(
+            probability=round(p, 4),
+            expected_r=round(float(er), 4),
+            threshold=self.threshold,
+            passed=bool(er >= self.threshold),
+            model_version=self.version,
+            contributions=contributions,
+            base_value=round(float(contrib[-1]), 4),
+        )

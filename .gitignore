@@ -8,3 +8,5 @@ backend/models/
 *.db
 node_modules/
 frontend/dist/
+backend/datasets/
+.claude/worktrees/

@@ -65,6 +65,83 @@ def scan(
     console.print(f"\n[bold]{total}[/] setups across {len(syms)} symbols on {d}.")
 
 
+@app.command("build-dataset")
+def build_dataset_cmd(
+    start: str = typer.Option(..., help="First session YYYY-MM-DD"),
+    end: str = typer.Option(..., help="Last session YYYY-MM-DD"),
+    name: str = typer.Option("", help="Dataset name (default: <start>_<end>)"),
+    symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST"),
+) -> None:
+    """Run strategies over history, label every setup, and save the ML training set."""
+    from .ml.dataset import build_dataset, save_dataset
+
+    s, e = date.fromisoformat(start), date.fromisoformat(end)
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+    with console.status("Building dataset...") as status:
+        ds = build_dataset(s, e, syms, progress=lambda sym: status.update(f"Building dataset: {sym}"))
+    name = name or f"{s}_{e}"
+    path = save_dataset(ds, name, {"start": s, "end": e, "symbols": syms, "rows": len(ds)})
+    console.print(f"Saved [bold]{len(ds)}[/] labeled setups to {path}")
+    if not ds.empty:
+        t = ds.groupby("strategy").agg(n=("r_multiple", "size"), hit_rate=("hit_target", "mean"), avg_R=("r_multiple", "mean"))
+        console.print(t.round(3).to_string())
+
+
+@app.command()
+def train(
+    dataset: str = typer.Option(..., help="Dataset name from build-dataset"),
+    test_frac: float = typer.Option(0.2, help="Fraction of most recent days held out as the test set"),
+    save: bool = typer.Option(True, help="Save the production model to the registry"),
+    backtest: bool = typer.Option(True, help="Also run a portfolio backtest of the test period"),
+) -> None:
+    """Walk-forward train the setup scorer, report out-of-sample results, save the model."""
+    from .ml.dataset import load_dataset
+    from .ml.model import save_model
+    from .ml.train import walk_forward
+
+    ds = load_dataset(dataset)
+    with console.status(f"Training on {len(ds)} setups..."):
+        report, final = walk_forward(ds, test_frac=test_frac)
+    console.print(f"DEV {report.dev_days[0]} .. {report.dev_days[1]}   TEST {report.test_days[0]} .. {report.test_days[1]}")
+    console.print(f"Walk-forward AUC (dev): [bold]{report.oos_auc:.3f}[/]   Test AUC: [bold]{report.test_auc:.3f}[/]")
+    console.print(f"Chosen expected-R threshold: [bold]{report.threshold}[/] (picked on dev only)")
+    t = Table(title="Held-out TEST period", header_style="bold")
+    for c in ("group", "setups", "hit rate", "avg R", "total R"):
+        t.add_column(c)
+
+    def row(name, s):
+        t.add_row(name, str(s["n"]), f"{s['hit_rate']:.1%}", f"{s['avg_r']:+.3f}", f"{s['total_r']:+.1f}")
+
+    row("all setups", report.test_all)
+    row("model-selected", report.test_selected)
+    for strat, v in report.by_strategy.items():
+        row(f"{strat}: all", v["all"])
+        row(f"{strat}: selected", v["selected"])
+    console.print(t)
+
+    if backtest:
+        # Portfolio-level check on the TEST period using the dev-trained model's predictions
+        # (out-of-sample), with position limits, next-bar fills and slippage.
+        from .backtest import print_report, run_backtest
+
+        preds = report.test_predictions
+        lookup = {(r.symbol, pd.Timestamp(r.timestamp)): r.exp_r for r in preds.itertuples()}
+        scorer = lambda s: lookup.get((s.symbol, s.timestamp), float("-inf"))  # noqa: E731
+        with console.status("Backtesting the test period with and without the model..."):
+            res = run_backtest(
+                sorted(ds["symbol"].unique()),
+                date.fromisoformat(report.test_days[0]),
+                date.fromisoformat(report.test_days[1]),
+                scorer=scorer,
+                min_score=report.threshold,
+            )
+        print_report(res, console)
+
+    if save:
+        path = save_model(final, report.to_dict(), dataset)
+        console.print(f"Saved model to {path}")
+
+
 @app.command()
 def stream(symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST")) -> None:
     """Stream live 1-minute IEX bars (market hours) and print each with its indicators."""
