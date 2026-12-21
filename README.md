@@ -78,10 +78,10 @@ Each phase is a [milestone](../../milestones); progress is tracked on the projec
 
 ## Getting started
 
-Requires [uv](https://docs.astral.sh/uv/) and Node 20+.
+Full walkthrough: [docs/SETUP.md](docs/SETUP.md). Requires [uv](https://docs.astral.sh/uv/) and Node 20+.
 
 ```bash
-cp .env.example .env          # add your Alpaca paper keys
+cp .env.example .env          # add your Alpaca paper keys (see docs/SETUP.md)
 cd backend
 uv sync
 uv run pytest
