@@ -65,6 +65,28 @@ def scan(
     console.print(f"\n[bold]{total}[/] setups across {len(syms)} symbols on {d}.")
 
 
+@app.command("build-dataset")
+def build_dataset_cmd(
+    start: str = typer.Option(..., help="First session YYYY-MM-DD"),
+    end: str = typer.Option(..., help="Last session YYYY-MM-DD"),
+    name: str = typer.Option("", help="Dataset name (default: <start>_<end>)"),
+    symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST"),
+) -> None:
+    """Run strategies over history, label every setup, and save the ML training set."""
+    from .ml.dataset import build_dataset, save_dataset
+
+    s, e = date.fromisoformat(start), date.fromisoformat(end)
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+    with console.status("Building dataset...") as status:
+        ds = build_dataset(s, e, syms, progress=lambda sym: status.update(f"Building dataset: {sym}"))
+    name = name or f"{s}_{e}"
+    path = save_dataset(ds, name, {"start": s, "end": e, "symbols": syms, "rows": len(ds)})
+    console.print(f"Saved [bold]{len(ds)}[/] labeled setups to {path}")
+    if not ds.empty:
+        t = ds.groupby("strategy").agg(n=("r_multiple", "size"), hit_rate=("hit_target", "mean"), avg_R=("r_multiple", "mean"))
+        console.print(t.round(3).to_string())
+
+
 @app.command()
 def stream(symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST")) -> None:
     """Stream live 1-minute IEX bars (market hours) and print each with its indicators."""
