@@ -22,6 +22,9 @@ class VWAPParams:
     rsi_overbought: float = 70.0
     swing_bars: int = 5
     stop_buffer_atr: float = 0.25
+    min_risk_atr: float = 1.5  # stop at least this many 1-min ATRs away (beyond bar noise)
+    min_risk_pct: float = 0.25  # ...and at least this % of price
+    min_body_atr: float = 0.2  # reversal bar body must be meaningful, not a doji
     min_rr: float = 1.5
 
 
@@ -46,6 +49,8 @@ class VWAPReversion(Strategy):
         window = df.iloc[lo : i + 1]
         window = window[window.index.date == df.index[i].date()]
 
+        atr = float(row["atr"])
+        min_body = self.p.min_body_atr * atr
         c = CheckList()
         c.add(
             "stretch_from_vwap",
@@ -63,18 +68,36 @@ class VWAPReversion(Strategy):
         )
         if side == "long":
             c.add("rsi_extreme", row["rsi"] <= self.p.rsi_oversold, float(row["rsi"]), f"<= {self.p.rsi_oversold}")
-            c.add("reversal_bar", row["close"] > row["open"], float(row["close"] - row["open"]), "green bar (close > open)")
+            c.add(
+                "reversal_bar",
+                row["close"] - row["open"] >= min_body,
+                float(row["close"] - row["open"]),
+                f"green body >= {min_body:.3f} ({self.p.min_body_atr} ATR)",
+            )
         else:
             c.add("rsi_extreme", row["rsi"] >= self.p.rsi_overbought, float(row["rsi"]), f">= {self.p.rsi_overbought}")
-            c.add("reversal_bar", row["close"] < row["open"], float(row["close"] - row["open"]), "red bar (close < open)")
+            c.add(
+                "reversal_bar",
+                row["open"] - row["close"] >= min_body,
+                float(row["close"] - row["open"]),
+                f"red body >= {min_body:.3f} ({self.p.min_body_atr} ATR)",
+            )
 
         entry = float(row["close"])
-        buf = self.p.stop_buffer_atr * float(row["atr"])
-        stop = float(window["low"].min()) - buf if side == "long" else float(window["high"].max()) + buf
+        buf = self.p.stop_buffer_atr * atr
+        swing_stop = float(window["low"].min()) - buf if side == "long" else float(window["high"].max()) + buf
+        min_risk = max(self.p.min_risk_atr * atr, self.p.min_risk_pct / 100 * entry)
+        risk = max(abs(entry - swing_stop), min_risk)
+        stop = entry - risk if side == "long" else entry + risk
         target = float(row["vwap"])
-        risk = abs(entry - stop)
-        rr = abs(target - entry) / risk if risk > 0 else 0.0
-        c.add("reward_risk", rr >= self.p.min_rr, float(rr), f">= {self.p.min_rr}", "Target = VWAP, stop beyond 5-bar swing")
+        rr = abs(target - entry) / risk
+        c.add(
+            "reward_risk",
+            rr >= self.p.min_rr,
+            float(rr),
+            f">= {self.p.min_rr}",
+            f"Target = VWAP; stop = wider of 5-bar swing or {self.p.min_risk_atr} ATR / {self.p.min_risk_pct}% of price",
+        )
         if not c.all_passed:
             return None
 
