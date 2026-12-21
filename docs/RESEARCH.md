@@ -1,0 +1,78 @@
+# Research: find (or rule out) a real edge
+
+_Living document. Experiment results are appended to the log at the bottom._
+
+## Context
+Phases 0-2 are built (data, two rule strategies, labeling, backtester, risk engine, proposal store,
+walk-forward ML). Honest result on 12 months / 25 mega-caps / 5,113 setups: the model ranks setups
+(test AUC 0.67) but nothing is profitable after costs (test period: -24% unfiltered, -6% ML-filtered).
+The user chose to research before building more product. Decisions: broaden the universe (~100 liquid
+names, daily "in play" watchlist for live), build a shared harness first, then run experiment tracks
+in parallel with subagents in worktrees.
+
+## Diagnosis (from read-only analysis of datasets/y2026.parquet)
+1. **Costs dominate.** VWAP-reversion stops are tiny (60% sit at the 0.25% floor), so 2 bps slippage per
+   side = **0.14R per trade**, ~5x the raw edge (-0.026R). ORB: 0.06R.
+2. **Stops sit inside noise.** Daily MFE and MAE are both ~2.3R (VWAP). 50% of stopped VWAP trades were
+   +0.5R first, 28% were +1R. Re-targeting exits alone (0.5R-2R) leaves avg R ~0: exits are not the lever.
+3. **VWAP entry signal is informative:** -0.03R vs -0.47R for random entries with identical exits.
+4. **ORB looked no better than random**, but that random baseline allowed entries *before* the breakout
+   (biased in random's favour). Needs a clean baseline before judging.
+5. **Next-bar-open entry costs ~0R** (-0.001R); the label/backtest mismatch suspected earlier is not the issue.
+6. **VWAP reversion loses on trend days:** stretch 3-4.6 ATR +0.12R vs >5.8 ATR about -0.1R; high
+   relative volume loses.
+7. **ML score is misspecified:** expected R = p·RR-(1-p) favours big-RR setups, but RR > 4.4 realizes -0.14R.
+8. **Mostly noise:** overall SE 0.022R; monthly signs flip; subgroup differences of ~0.1R are borderline.
+   Mega-caps are a very efficient universe.
+
+## R0. Research harness (main session, first; everything else depends on it)
+- **Net-of-cost labels:** label every setup with `backtest.simulate_fill` (next-bar open, slippage, exit
+  slippage) so training targets equal what the backtester and live trading would get. Keep `label_setup`
+  as the path engine. Add a spread-aware cost: max(fixed bps, k x typical 1-min range).
+- **Clean baselines:** random-entry benchmark that draws only from times at or after the signal (or from
+  random days), with the same side, stop % and RR. Every experiment reports signal vs baseline.
+- **Locked test set:** freeze the most recent ~3 months (2026-10-01 onward) as a final holdout; experiments
+  use dev walk-forward only. Log every experiment so we know how many things were tried.
+- **Standard report** (`research/report.py`): net avg R with 95% CI (bootstrap by day), trades/day,
+  hit rate, by month, by half-year, by side, cost share, vs baseline. Results are appended to
+  `research/experiments.csv` and summarized in `docs/RESEARCH.md`.
+- **More data:** extend history to about 3 years (2024-01 onward; Alpaca SIP is free). Broader universe:
+  ~100 liquid large/mid caps (price > $10, avg dollar volume high), defined in `research/universe.py`.
+- **Experiment config:** strategy params + exit rules + cost model in one dataclass, `daytrader research run <name>`.
+- Reuse: `ml/dataset.build_rows`, `ml/features`, `ml/train.walk_forward`, `backtest.simulate_fill`/`backtest_frames`,
+  `data/historical.get_bars`, `data/calendar.session_closes`.
+
+## Parallel tracks (subagents in worktrees, after R0 merges)
+- **R1. Stops, targets and timeframe (cost/noise):** volatility-scaled stops from a longer horizon
+  (5/15-min or daily ATR instead of 1-min); minimum stop so that cost < 0.05R; 5-min bar signals; exits
+  (partial at 1R + breakeven, trailing, time stops) evaluated on MFE/MAE paths. Target: cost share < 25% of gross edge.
+- **R2. Entry filters with priors (not data mining):** VWAP reversion: skip trend days (stretch cap,
+  rel-volume cap, SPY trend, big-gap days); range-day detection (day range vs average daily range).
+  ORB: re-test against the clean baseline; test SPY alignment; test fading failed breakouts; drop it if nothing works.
+- **R3. New complementary strategy:** trend pullback to VWAP / EMA on in-play stocks (trades the trend
+  days that reversion loses on), plus a gap-and-go / gap-fill variant using the daily in-play selection.
+- **R4. ML fixes:** train on net-of-cost realized R; target R > 0 (or Huber regression on R); isotonic
+  calibration on OOS; score = calibrated expected R from the model, not p·RR; regime features (trend-day
+  score, range exhaustion vs ADR, distance to prior-day high/low, SPY volatility); per-strategy models;
+  multiple seeds, fold-stability of feature importance.
+- **R5 (after R1-R4). Portfolio:** when slots are limited, rank simultaneous setups by score (today it's
+  first-come); cap correlated exposure (the same sector/direction); daily in-play selector for the live watchlist.
+
+## Success criteria (dev walk-forward, before touching the locked test)
+- Net-of-cost avg R >= +0.10 with the 95% CI excluding 0, over >= 300 trades
+- Positive in >= 2/3 of months and in both half-years; beats the clean random baseline
+- Then: ONE look at the locked test set. If it holds, run the live engine in paper mode for 4+ weeks
+  (forward test) before trusting it. A legitimate outcome is "no edge in this strategy family"; then we
+  report it and pivot strategies rather than overfit.
+
+## Verification
+- Unit tests for net-of-cost labels (match `simulate_fill` exactly), the clean baseline (never samples
+  before the signal), the bootstrap CI, and the universe filter.
+- Re-running the y2026 dataset through the new harness reproduces the diagnosis numbers above (sanity).
+- Each track's PR includes its standard report vs the R0 baseline; CI green; I review before merging.
+
+## Experiment log
+
+| date | experiment | trades | net avg R (95% CI) | vs baseline | notes |
+|---|---|---|---|---|---|
+| 2026-12-21 | baseline: ORB + VWAP, 25 mega-caps, 12 mo | 5,113 | -0.029 (±0.043), before costs | VWAP -0.03 vs random -0.47 | costs 0.06-0.14R/trade not yet included |

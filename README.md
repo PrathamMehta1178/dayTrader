@@ -61,6 +61,7 @@ Each phase is a [milestone](../../milestones); progress is tracked on the [proje
 - **Phase 0: Foundation.** Repo, tooling, config, CI, setup docs.
 - **Phase 1: Data & signals.** Historical data, indicators, two rule strategies, `daytrader scan` CLI.
 - **Phase 2: Backtest & ML.** Backtester, triple-barrier labels, features, walk-forward training, SHAP.
+- **Research: find an edge.** Diagnose why nothing is profitable after costs and fix it before building more product. See [docs/RESEARCH.md](docs/RESEARCH.md).
 - **Phase 3: Proposal engine.** Risk engine, Ollama explainer, proposal store, live scanning loop.
 - **Phase 4: Dashboard & execution.** FastAPI + websocket API, React dashboard, approval flow, Alpaca paper orders.
 - **Phase 5: Alerts.** Gmail email notifications.
