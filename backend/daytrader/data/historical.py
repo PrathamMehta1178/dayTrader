@@ -63,10 +63,25 @@ def _fetch(symbol: str, start: date, end: date) -> pd.DataFrame:
     return regular_hours(bars[COLS].astype(float))
 
 
+def trim_to_sessions(df: pd.DataFrame, closes: dict[date, time]) -> pd.DataFrame:
+    """Drop bars at or after each day's actual close (early-close days) and on non-sessions."""
+    if df.empty:
+        return df
+    d = df.index.date
+    close_min = pd.Series(d).map(lambda x: closes[x].hour * 60 + closes[x].minute if x in closes else -1).to_numpy()
+    bar_min = df.index.hour * 60 + df.index.minute
+    return df[bar_min < close_min]
+
+
 def get_bars(symbol: str, start: date, end: date, use_cache: bool = True) -> pd.DataFrame:
-    """1-minute regular-hours bars for [start, end] inclusive."""
+    """1-minute regular-hours bars for [start, end] inclusive, trading sessions only."""
+    from .calendar import session_closes
+
     today = pd.Timestamp.now(tz=NY).date()
-    days = [d.date() for d in pd.bdate_range(start, end)]
+    closes = session_closes(start, end)
+    days = sorted(closes)
+    if not days:
+        return pd.DataFrame(columns=COLS, index=pd.DatetimeIndex([], tz=NY))
     missing = [d for d in days if not (use_cache and _cache_path(symbol, d).exists())]
 
     if missing:
@@ -91,7 +106,7 @@ def get_bars(symbol: str, start: date, end: date, use_cache: bool = True) -> pd.
     frames = [f for f in frames if not f.empty]
     if not frames:
         return pd.DataFrame(columns=COLS, index=pd.DatetimeIndex([], tz=NY))
-    return pd.concat(frames).sort_index()
+    return trim_to_sessions(pd.concat(frames).sort_index(), closes)
 
 
 def get_bars_with_history(symbol: str, day: date, history_days: int = 20) -> pd.DataFrame:

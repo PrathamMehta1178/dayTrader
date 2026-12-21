@@ -16,7 +16,7 @@ from .base import CheckList, Setup, Strategy, base_features
 @dataclass
 class VWAPParams:
     first_minute: int = 30  # 10:00 ET
-    last_minute: int = 330  # 15:00 ET
+    min_minutes_to_close: int = 60  # no new mean-reversion entries in the last hour (half days too)
     min_stretch_atr: float = 3.0
     rsi_oversold: float = 30.0
     rsi_overbought: float = 70.0
@@ -34,7 +34,8 @@ class VWAPReversion(Strategy):
     def evaluate(self, df: pd.DataFrame, i: int, symbol: str) -> Setup | None:
         row = df.iloc[i]
         m = row["minutes_since_open"]
-        if m < self.p.first_minute or m > self.p.last_minute or pd.isna(row["atr"]) or row["atr"] <= 0:
+        mtc = row["minutes_to_close"]
+        if m < self.p.first_minute or mtc < self.p.min_minutes_to_close or pd.isna(row["atr"]) or row["atr"] <= 0:
             return None
         stretch = (row["close"] - row["vwap"]) / row["atr"]
         if abs(stretch) < self.p.min_stretch_atr:
@@ -53,7 +54,13 @@ class VWAPReversion(Strategy):
             f"|stretch| >= {self.p.min_stretch_atr} ATR",
             f"Close is {abs(stretch):.1f} ATRs {'below' if side == 'long' else 'above'} VWAP {row['vwap']:.2f}",
         )
-        c.add("time_window", True, int(m), f"{self.p.first_minute}-{self.p.last_minute} min after open")
+        c.add(
+            "time_window",
+            True,
+            int(m),
+            f">= {self.p.first_minute} min after open and >= {self.p.min_minutes_to_close} min before close",
+            f"{int(mtc)} min to close",
+        )
         if side == "long":
             c.add("rsi_extreme", row["rsi"] <= self.p.rsi_oversold, float(row["rsi"]), f"<= {self.p.rsi_oversold}")
             c.add("reversal_bar", row["close"] > row["open"], float(row["close"] - row["open"]), "green bar (close > open)")

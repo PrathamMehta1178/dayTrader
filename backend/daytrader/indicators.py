@@ -12,14 +12,23 @@ import numpy as np
 import pandas as pd
 
 OPEN_MINUTE = 9 * 60 + 30
+REGULAR_CLOSE_MINUTE = 16 * 60
 
 
 def _dates(df: pd.DataFrame) -> np.ndarray:
     return df.index.date
 
 
-def add_session_columns(df: pd.DataFrame) -> pd.DataFrame:
-    df["minutes_since_open"] = df.index.hour * 60 + df.index.minute - OPEN_MINUTE
+def add_session_columns(df: pd.DataFrame, closes: dict | None = None) -> pd.DataFrame:
+    """minutes_since_open, and minutes_to_close using each day's actual close
+    (`closes`: date -> datetime.time, from the market calendar; default 16:00)."""
+    bar_min = df.index.hour * 60 + df.index.minute
+    df["minutes_since_open"] = bar_min - OPEN_MINUTE
+    closes = closes or {}
+    close_min = pd.Series(df.index.date).map(
+        lambda d: closes[d].hour * 60 + closes[d].minute if d in closes else REGULAR_CLOSE_MINUTE
+    ).to_numpy()
+    df["minutes_to_close"] = close_min - bar_min
     return df
 
 
@@ -83,10 +92,11 @@ def add_relative_volume(df: pd.DataFrame, lookback_days: int = 10) -> pd.DataFra
     return df
 
 
-def prepare(df: pd.DataFrame, or_minutes: int = 15) -> pd.DataFrame:
-    """Add all indicator columns. Returns a new DataFrame."""
+def prepare(df: pd.DataFrame, or_minutes: int = 15, closes: dict | None = None) -> pd.DataFrame:
+    """Add all indicator columns. Returns a new DataFrame. `closes` maps date -> close time
+    for early-close days (from data.calendar.session_closes)."""
     out = df.copy()
-    add_session_columns(out)
+    add_session_columns(out, closes)
     add_vwap(out)
     add_atr(out)
     add_rsi(out)

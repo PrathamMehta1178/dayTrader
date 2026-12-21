@@ -16,12 +16,13 @@ console = Console()
 
 
 def scan_day(symbol: str, day: date) -> list[Setup]:
+    from .data.calendar import session_closes
     from .data.historical import get_bars_with_history
 
     bars = get_bars_with_history(symbol, day)
     if bars.empty:
         return []
-    df = prepare(bars)
+    df = prepare(bars, closes=session_closes(bars.index[0].date(), day))
     start = pd.Timestamp(day, tz="America/New_York")
     out: list[Setup] = []
     for strat in default_strategies():
