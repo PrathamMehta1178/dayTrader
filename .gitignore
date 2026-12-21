@@ -10,3 +10,4 @@ node_modules/
 frontend/dist/
 backend/datasets/
 .claude/worktrees/
+backend/research_universe.json

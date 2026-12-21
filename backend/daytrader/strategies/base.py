@@ -11,6 +11,7 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
+import numpy as np
 import pandas as pd
 
 Side = Literal["long", "short"]
@@ -77,14 +78,24 @@ class Strategy(ABC):
     def evaluate(self, df: pd.DataFrame, i: int, symbol: str) -> Setup | None:
         """Evaluate the bar at position i using only rows <= i."""
 
-    def scan(self, df: pd.DataFrame, symbol: str, start: pd.Timestamp | None = None) -> list[Setup]:
+    def prefilter(self, df: pd.DataFrame) -> np.ndarray:
+        """Vectorized necessary condition for evaluate() to fire. Bars where this is False
+        are skipped, which makes scanning years of data fast. Must never be stricter than
+        evaluate(); tests check scan results are identical with and without it."""
+        return np.ones(len(df), dtype=bool)
+
+    def scan(
+        self, df: pd.DataFrame, symbol: str, start: pd.Timestamp | None = None, use_prefilter: bool = True
+    ) -> list[Setup]:
         """Run evaluate() over every bar (from `start`), keeping the first setup per
         (day, side): one signal per strategy per direction per session."""
         setups: list[Setup] = []
         seen: set[tuple] = set()
-        first = 0 if start is None else int(df.index.searchsorted(start))
-        for i in range(max(first, 1), len(df)):
-            s = self.evaluate(df, i, symbol)
+        first = max(1, 0 if start is None else int(df.index.searchsorted(start)))
+        mask = np.array(self.prefilter(df), dtype=bool, copy=True) if use_prefilter else np.ones(len(df), dtype=bool)
+        mask[:first] = False
+        for i in np.flatnonzero(mask):
+            s = self.evaluate(df, int(i), symbol)
             if s is None:
                 continue
             key = (s.timestamp.date(), s.side)

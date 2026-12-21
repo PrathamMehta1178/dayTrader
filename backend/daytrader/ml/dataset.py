@@ -8,12 +8,15 @@ One row per setup: identifiers, the FEATURES columns, and label columns
 from __future__ import annotations
 
 import json
+import zlib
 from datetime import date, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from ..config import BACKEND, get_settings
+from ..costs import DEFAULT_COST, CostModel
 from ..data.calendar import session_closes
 from ..data.historical import NY, get_bars
 from ..indicators import prepare
@@ -39,7 +42,17 @@ def build_rows(
     start: date,
     market: pd.DataFrame | None,
     strategies: list[Strategy],
+    cost: CostModel = DEFAULT_COST,
+    baseline_draws: int = 0,
+    seed: int = 0,
 ) -> list[dict]:
+    """One row per setup with gross labels (ideal fill at the signal close), net labels
+    (next-bar-open fill + costs via backtest.simulate_fill) and, optionally, the clean
+    random-entry baseline. R is always measured in the setup's planned risk per share."""
+    from ..backtest import simulate_fill
+    from ..research.baseline import random_baseline
+
+    rng = np.random.default_rng(seed)
     rows = []
     t0 = pd.Timestamp(start, tz=NY)
     for strat in strategies:
@@ -47,23 +60,43 @@ def build_rows(
             lab = label_setup(s, df)
             if lab is None:
                 continue
-            rows.append(
-                {
-                    "symbol": symbol,
-                    "strategy": s.strategy,
-                    "side": s.side,
-                    "timestamp": s.timestamp,
-                    "entry": s.entry,
-                    "stop": s.stop,
-                    "target": s.target,
-                    **{f"x_{k}": v for k, v in setup_features(s, df, market).items()},
-                    "outcome": lab.outcome,
-                    "r_multiple": lab.r_multiple,
-                    "bars_held": lab.bars_held,
-                    "hit_target": lab.hit_target,
-                }
-            )
+            bps = cost.slippage_bps(s.features.get("atr_pct"))
+            fill = simulate_fill(s, df, slippage_bps=bps)
+            if isinstance(fill, str):
+                net_r, net_outcome, skip = np.nan, None, fill
+            else:
+                net_r, net_outcome, skip = fill.pnl_per_share / s.risk_per_share, fill.outcome, None
+            row = {
+                "symbol": symbol,
+                "strategy": s.strategy,
+                "side": s.side,
+                "timestamp": s.timestamp,
+                "entry": s.entry,
+                "stop": s.stop,
+                "target": s.target,
+                **{f"x_{k}": v for k, v in setup_features(s, df, market).items()},
+                "outcome": lab.outcome,
+                "r_multiple": lab.r_multiple,  # gross
+                "bars_held": lab.bars_held,
+                "hit_target": lab.hit_target,
+                "slippage_bps": bps,
+                "net_r": net_r,
+                "net_outcome": net_outcome,
+                "cost_r": lab.r_multiple - net_r if skip is None else np.nan,
+                "skip_reason": skip,
+            }
+            if baseline_draws:
+                row["baseline_net_r"] = random_baseline(s, df, cost, rng, draws=baseline_draws)
+            rows.append(row)
     return rows
+
+
+def _symbol_rows(args) -> list[dict]:
+    sym, start, end, closes, market, strategies, cost, baseline_draws = args
+    df = _prepared(sym, start, end, closes)
+    if df.empty:
+        return []
+    return build_rows(sym, df, start, market, strategies, cost, baseline_draws, seed=zlib.crc32(sym.encode()))
 
 
 def build_dataset(
@@ -72,24 +105,37 @@ def build_dataset(
     symbols: list[str] | None = None,
     strategies: list[Strategy] | None = None,
     progress=None,
+    cost: CostModel = DEFAULT_COST,
+    baseline_draws: int = 0,
+    workers: int = 1,
 ) -> pd.DataFrame:
+    """Labeled setups for every symbol. workers > 1 uses a process pool (one symbol per task);
+    results are identical to the sequential path (per-symbol RNG seeds)."""
     symbols = symbols or get_settings().symbols
     strategies = strategies or default_strategies()
     closes = session_closes(start - timedelta(days=WARMUP_DAYS), end)
     spy = _prepared(MARKET_SYMBOL, start, end, closes)
     market = market_frame(spy) if not spy.empty else None
+    tasks = [(sym, start, end, closes, market, strategies, cost, baseline_draws) for sym in symbols]
 
     rows: list[dict] = []
-    for sym in symbols:
-        if progress:
-            progress(sym)
-        df = spy if sym == MARKET_SYMBOL else _prepared(sym, start, end, closes)
-        if df.empty:
-            continue
-        rows.extend(build_rows(sym, df, start, market, strategies))
+    if workers <= 1:
+        for t in tasks:
+            if progress:
+                progress(t[0])
+            rows.extend(_symbol_rows(t))
+    else:
+        from concurrent.futures import ProcessPoolExecutor, as_completed
+
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            futs = {ex.submit(_symbol_rows, t): t[0] for t in tasks}
+            for f in as_completed(futs):
+                if progress:
+                    progress(futs[f])
+                rows.extend(f.result())
     out = pd.DataFrame(rows)
     if not out.empty:
-        out = out.sort_values("timestamp").reset_index(drop=True)
+        out = out.sort_values(["timestamp", "symbol", "strategy"]).reset_index(drop=True)
     return out
 
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from .base import CheckList, Setup, Strategy, base_features
@@ -33,6 +34,17 @@ class VWAPReversion(Strategy):
 
     def __init__(self, params: VWAPParams | None = None) -> None:
         self.p = params or VWAPParams()
+
+    def prefilter(self, df: pd.DataFrame) -> np.ndarray:
+        atr = df["atr"]
+        stretch = (df["close"] - df["vwap"]) / atr
+        ok = (
+            (df["minutes_since_open"] >= self.p.first_minute)
+            & (df["minutes_to_close"] >= self.p.min_minutes_to_close)
+            & (atr > 0)
+            & (stretch.abs() >= self.p.min_stretch_atr)
+        )
+        return ok.fillna(False).to_numpy()
 
     def evaluate(self, df: pd.DataFrame, i: int, symbol: str) -> Setup | None:
         row = df.iloc[i]

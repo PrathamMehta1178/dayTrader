@@ -12,6 +12,10 @@ from .indicators import prepare
 from .strategies import Setup, default_strategies
 
 app = typer.Typer(help="dayTrader: human-in-the-loop trade recommender", no_args_is_help=True)
+
+from .research.cli import app as research_app  # noqa: E402
+
+app.add_typer(research_app, name="research")
 console = Console()
 
 
