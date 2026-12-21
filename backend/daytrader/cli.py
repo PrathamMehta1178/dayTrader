@@ -110,5 +110,29 @@ def stream(symbols: str = typer.Option("", help="Comma-separated; defaults to WA
     feed.run()
 
 
+@app.command()
+def backtest(
+    start: str = typer.Option(..., help="First session YYYY-MM-DD"),
+    end: str = typer.Option(..., help="Last session YYYY-MM-DD"),
+    symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST"),
+    slippage_bps: float = typer.Option(2.0, "--slippage-bps", help="Slippage per side, basis points"),
+    equity: float = typer.Option(100_000.0, help="Starting (paper) equity"),
+    out: str = typer.Option("", help="Save trades to this CSV path"),
+) -> None:
+    """Replay history through the strategies with next-bar fills, slippage and portfolio rules."""
+    from .backtest import BacktestConfig, print_report, run_backtest
+
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+    with console.status(f"Backtesting {len(syms)} symbols {start} -> {end}..."):
+        res = run_backtest(
+            syms, date.fromisoformat(start), date.fromisoformat(end),
+            config=BacktestConfig(initial_equity=equity, slippage_bps=slippage_bps),
+        )
+    print_report(res, console)
+    if out:
+        res.trades.to_csv(out, index=False)
+        console.print(f"Saved {len(res.trades)} trades to {out}")
+
+
 if __name__ == "__main__":
     app()

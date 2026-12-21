@@ -1,0 +1,316 @@
+"""Risk engine: position sizing and account-level limits.
+
+`evaluate()` is pure: it takes a Setup, a snapshot of the account and the clock, and
+returns a RiskDecision with the share count, every check it ran (same `Check` shape the
+strategies use, so the dashboard renders both tables the same way) and a `sizing` dict
+that spells out the arithmetic:
+
+    equity x risk% = $risk;  $risk / risk-per-share = raw shares;  caps applied -> shares
+
+Only `account_state_from_alpaca()` touches the network, through `broker.get_trading_client()`.
+
+Pattern day trader / intraday margin
+------------------------------------
+Alpaca deprecated `pattern_day_trader` (removed from responses on 2026-07-06 after the
+FINRA intraday-margin migration), so this module does not read it, and it does not count
+day trades (`daytrade_count`) either. Under the intraday margin rules what limits a day
+trader is how much buying power the account has *right now*, so the engine relies on the
+buying-power fields of the current alpaca-py `TradeAccount` model:
+
+* `effective_buying_power`: the buying power Alpaca will actually allow after intraday
+  margin adjustments. Used for the buying-power cap when present.
+* `buying_power`: fallback when `effective_buying_power` is missing (older API/SDK).
+* `daytrading_buying_power`, `regt_buying_power`, `intraday_adjustments`: carried on
+  AccountState and shown in the trail for context, not used in the arithmetic.
+* `trading_blocked` / `account_blocked` / `trade_suspended_by_user`: any of them blocks.
+* `shorting_enabled`: a short setup is blocked when shorting is off.
+
+If Alpaca rejects an order for margin reasons anyway, the order layer will surface the
+rejection; the risk engine is a pre-check, not the final authority.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from typing import Any
+
+from .strategies.base import Check, CheckList, Setup
+
+
+@dataclass
+class AccountState:
+    equity: float
+    buying_power: float
+    # Today's P&L. From Alpaca this is equity - last_equity, so it includes unrealized
+    # P&L on open positions (stricter than realized only, which is what we want for a
+    # loss limit).
+    realized_pnl_today: float = 0.0
+    open_positions: list[str] = field(default_factory=list)
+    pending_proposal_symbols: list[str] = field(default_factory=list)
+    # Equity at the previous close; the daily-loss limit is a % of this when known.
+    last_equity: float | None = None
+    # Intraday margin fields (all optional).
+    effective_buying_power: float | None = None
+    daytrading_buying_power: float | None = None
+    regt_buying_power: float | None = None
+    intraday_adjustments: float | None = None
+    trading_blocked: bool = False
+    shorting_enabled: bool = True
+
+    @property
+    def usable_buying_power(self) -> float:
+        if self.effective_buying_power is not None:
+            return self.effective_buying_power
+        return self.buying_power
+
+    @property
+    def buying_power_source(self) -> str:
+        return "effective_buying_power" if self.effective_buying_power is not None else "buying_power"
+
+
+@dataclass(frozen=True)
+class RiskConfig:
+    risk_per_trade_pct: float = 0.5
+    max_daily_loss_pct: float = 2.0
+    max_open_positions: int = 3
+    no_entry_minutes_before_close: int = 15
+    max_position_pct: float = 25.0
+
+    @classmethod
+    def from_settings(cls, settings=None) -> RiskConfig:
+        if settings is None:
+            from .config import get_settings
+
+            settings = get_settings()
+        return cls(
+            risk_per_trade_pct=settings.account_risk_per_trade_pct,
+            max_daily_loss_pct=settings.max_daily_loss_pct,
+            max_open_positions=settings.max_open_positions,
+            no_entry_minutes_before_close=settings.no_entry_minutes_before_close,
+            max_position_pct=settings.max_position_pct,
+        )
+
+
+@dataclass
+class RiskDecision:
+    approved: bool
+    shares: int
+    checks: list[Check]
+    sizing: dict[str, Any]
+
+    @property
+    def block_reasons(self) -> list[str]:
+        return [f"{c.name}: {c.detail}" if c.detail else c.name for c in self.checks if not c.passed]
+
+    def to_dict(self) -> dict:
+        return {
+            "approved": self.approved,
+            "shares": self.shares,
+            "checks": [asdict(c) for c in self.checks],
+            "sizing": dict(self.sizing),
+        }
+
+
+def _floor_shares(dollars: float, per_share: float) -> int:
+    if per_share <= 0 or dollars <= 0:
+        return 0
+    # tiny epsilon so 100.0 / 1.0 style divisions do not floor to 99 on float noise
+    return int(math.floor(dollars / per_share + 1e-9))
+
+
+def evaluate(
+    setup: Setup,
+    account: AccountState,
+    now: datetime,
+    minutes_to_close: float | None,
+    config: RiskConfig | None = None,
+) -> RiskDecision:
+    """Size `setup` and run every account-level check. `minutes_to_close` is None when
+    the market is closed. All checks always run, so the trail shows every reason."""
+    cfg = config or RiskConfig.from_settings()
+    cl = CheckList()
+    symbol = setup.symbol.upper()
+
+    # --- account status ---
+    cl.add(
+        "account_tradable",
+        not account.trading_blocked,
+        "blocked" if account.trading_blocked else "ok",
+        "not blocked",
+        "Alpaca reports trading is blocked on this account" if account.trading_blocked else "",
+    )
+    if setup.side == "short":
+        cl.add(
+            "shorting_enabled",
+            account.shorting_enabled,
+            account.shorting_enabled,
+            "True for short setups",
+            "" if account.shorting_enabled else "account cannot sell short",
+        )
+
+    # --- daily loss limit ---
+    base_equity = account.last_equity if account.last_equity else account.equity
+    loss_limit = base_equity * cfg.max_daily_loss_pct / 100
+    hit = account.realized_pnl_today <= -loss_limit
+    cl.add(
+        "daily_loss_limit",
+        not hit,
+        round(account.realized_pnl_today, 2),
+        f"> -{loss_limit:.2f} ({cfg.max_daily_loss_pct}% of {base_equity:.2f})",
+        "daily loss limit reached, no new entries today" if hit else "",
+    )
+
+    # --- open positions ---
+    n_open = len(account.open_positions)
+    cl.add(
+        "max_open_positions",
+        n_open < cfg.max_open_positions,
+        n_open,
+        f"< {cfg.max_open_positions}",
+        "" if n_open < cfg.max_open_positions else "already at the maximum number of open positions",
+    )
+
+    # --- one idea per symbol ---
+    open_syms = {s.upper() for s in account.open_positions}
+    pending_syms = {s.upper() for s in account.pending_proposal_symbols}
+    dup = "open position" if symbol in open_syms else "pending proposal" if symbol in pending_syms else ""
+    cl.add(
+        "no_existing_exposure",
+        not dup,
+        dup or "none",
+        f"no open position or pending proposal in {symbol}",
+        f"already have an {dup} in {symbol}" if dup else "",
+    )
+
+    # --- time to close ---
+    if minutes_to_close is None:
+        cl.add("time_to_close", False, "market closed", f">= {cfg.no_entry_minutes_before_close} min", "market is closed")
+    else:
+        ok = minutes_to_close >= cfg.no_entry_minutes_before_close
+        cl.add(
+            "time_to_close",
+            ok,
+            round(float(minutes_to_close), 1),
+            f">= {cfg.no_entry_minutes_before_close} min",
+            "" if ok else "too close to the close for a new entry",
+        )
+
+    # --- sizing ---
+    entry = float(setup.entry)
+    rps = float(setup.risk_per_share)
+    risk_dollars = account.equity * cfg.risk_per_trade_pct / 100
+    raw_shares = _floor_shares(risk_dollars, rps)
+
+    max_position_value = account.equity * cfg.max_position_pct / 100
+    cap_value_shares = _floor_shares(max_position_value, entry)
+
+    bp = account.usable_buying_power
+    cap_bp_shares = _floor_shares(bp, entry)
+
+    shares = min(raw_shares, cap_value_shares, cap_bp_shares)
+    binding = "risk"
+    if shares < raw_shares:
+        binding = "position_value_cap" if cap_value_shares <= cap_bp_shares else "buying_power"
+
+    cl.add(
+        "position_value_cap",
+        cap_value_shares >= 1,
+        round(max_position_value, 2),
+        f"{cfg.max_position_pct}% of equity, >= 1 share at {entry:.2f}",
+        f"caps size at {cap_value_shares} shares" if cap_value_shares < raw_shares else "",
+    )
+    cl.add(
+        "buying_power",
+        cap_bp_shares >= 1,
+        round(bp, 2),
+        f">= {entry:.2f} (1 share) [{account.buying_power_source}]",
+        f"caps size at {cap_bp_shares} shares" if cap_bp_shares < raw_shares else "",
+    )
+    cl.add(
+        "min_shares",
+        shares >= 1,
+        shares,
+        ">= 1",
+        "" if shares >= 1 else ("stop distance is zero" if rps <= 0 else "risk budget too small for one share"),
+    )
+
+    sizing = {
+        "equity": round(account.equity, 2),
+        "risk_pct": cfg.risk_per_trade_pct,
+        "risk_dollars": round(risk_dollars, 2),
+        "entry": round(entry, 4),
+        "stop": round(float(setup.stop), 4),
+        "risk_per_share": round(rps, 4),
+        "raw_shares": raw_shares,
+        "max_position_pct": cfg.max_position_pct,
+        "max_position_value": round(max_position_value, 2),
+        "position_cap_shares": cap_value_shares,
+        "buying_power": round(bp, 2),
+        "buying_power_source": account.buying_power_source,
+        "buying_power_cap_shares": cap_bp_shares,
+        "shares": shares,
+        "binding_constraint": binding,
+        "position_value": round(shares * entry, 2),
+        "dollars_at_risk": round(shares * rps, 2),
+        "steps": [
+            f"{account.equity:.2f} equity x {cfg.risk_per_trade_pct}% = ${risk_dollars:.2f} risk",
+            f"${risk_dollars:.2f} / ${rps:.4f} risk per share = {raw_shares} shares",
+            f"position cap {cfg.max_position_pct}% of equity = ${max_position_value:.2f} -> max {cap_value_shares} shares",
+            f"buying power ${bp:.2f} ({account.buying_power_source}) -> max {cap_bp_shares} shares",
+            f"shares = min({raw_shares}, {cap_value_shares}, {cap_bp_shares}) = {shares} ({binding})",
+        ],
+        "evaluated_at": now.isoformat(),
+    }
+    if account.daytrading_buying_power is not None:
+        sizing["daytrading_buying_power"] = round(account.daytrading_buying_power, 2)
+    if account.intraday_adjustments is not None:
+        sizing["intraday_adjustments"] = round(account.intraday_adjustments, 2)
+
+    approved = cl.all_passed
+    return RiskDecision(approved=approved, shares=shares if approved else 0, checks=cl.items, sizing=sizing)
+
+
+# ---------------------------------------------------------------------------
+# Alpaca adapter (network)
+# ---------------------------------------------------------------------------
+
+
+def _f(v) -> float | None:
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def account_state_from_alpaca(pending_proposal_symbols: list[str] | None = None, client=None) -> AccountState:
+    """Read-only snapshot of the paper account. `client` is injectable for tests."""
+    if client is None:
+        from .broker import get_trading_client
+
+        client = get_trading_client()
+    acct = client.get_account()
+    positions = client.get_all_positions()
+
+    equity = _f(acct.equity) or 0.0
+    last_equity = _f(getattr(acct, "last_equity", None))
+    blocked = any(
+        bool(getattr(acct, k, False)) for k in ("trading_blocked", "account_blocked", "trade_suspended_by_user")
+    )
+    return AccountState(
+        equity=equity,
+        buying_power=_f(acct.buying_power) or 0.0,
+        realized_pnl_today=(equity - last_equity) if last_equity else 0.0,
+        open_positions=[p.symbol for p in positions],
+        pending_proposal_symbols=list(pending_proposal_symbols or []),
+        last_equity=last_equity,
+        effective_buying_power=_f(getattr(acct, "effective_buying_power", None)),
+        daytrading_buying_power=_f(getattr(acct, "daytrading_buying_power", None)),
+        regt_buying_power=_f(getattr(acct, "regt_buying_power", None)),
+        intraday_adjustments=_f(getattr(acct, "intraday_adjustments", None)),
+        trading_blocked=blocked,
+        shorting_enabled=bool(getattr(acct, "shorting_enabled", True)),
+    )
