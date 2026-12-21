@@ -65,5 +65,28 @@ def scan(
     console.print(f"\n[bold]{total}[/] setups across {len(syms)} symbols on {d}.")
 
 
+@app.command()
+def stream(symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST")) -> None:
+    """Stream live 1-minute IEX bars (market hours) and print each with its indicators."""
+    import logging
+
+    from .data.live import LiveBarFeed
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+
+    def show(sym: str, frame: pd.DataFrame) -> None:
+        r = prepare(frame.tail(390 * 12)).iloc[-1]
+        console.print(
+            f"{frame.index[-1]:%H:%M} [bold]{sym:<5}[/] close {r['close']:.2f}  vwap {r['vwap']:.2f}  "
+            f"rsi {r['rsi']:.0f}  relvol {r['rel_volume']:.2f}"
+        )
+
+    feed = LiveBarFeed(syms)
+    feed.add_listener(show)
+    console.print(f"Streaming {len(syms)} symbols (IEX). Ctrl+C to stop.")
+    feed.run()
+
+
 if __name__ == "__main__":
     app()
