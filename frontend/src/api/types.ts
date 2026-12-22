@@ -1,0 +1,155 @@
+// Shapes returned by the FastAPI backend (backend/daytrader/api/schemas.py).
+// The backend allows extra fields on proposals, so every proposal type is open-ended.
+
+export type ProposalStatus =
+  | "PROPOSED"
+  | "APPROVED"
+  | "REJECTED"
+  | "EXPIRED"
+  | "SUBMITTED"
+  | "FILLED"
+  | "CLOSED"
+  | "CANCELLED"
+  | "SHADOW"
+  | (string & {});
+
+export interface ProposalSummary {
+  id: number;
+  symbol: string;
+  strategy: string;
+  side: "long" | "short" | (string & {});
+  status: ProposalStatus;
+  created_at: string | null;
+  expires_at: string | null;
+  decided_at?: string | null;
+  entry: number;
+  stop: number;
+  target: number;
+  shares: number;
+  ml_score?: number | null;
+  model_version?: string | null;
+  reject_reason?: string | null;
+  risk_per_share?: number | null;
+  reward_risk?: number | null;
+  has_rationale?: boolean;
+  last_audit_id?: number | null;
+  [extra: string]: unknown;
+}
+
+export interface Check {
+  name: string;
+  passed: boolean;
+  value: unknown;
+  threshold: string;
+  detail?: string;
+}
+
+export interface Contribution {
+  feature: string;
+  label?: string;
+  value?: number | null;
+  contribution: number;
+}
+
+export interface MLTrail {
+  score?: number | null;
+  probability?: number | null;
+  expected_r?: number | null;
+  threshold?: number | null;
+  passed?: boolean | null;
+  model_version?: string | null;
+  contributions?: Contribution[];
+  base_value?: number | null;
+  [extra: string]: unknown;
+}
+
+export interface RiskTrail {
+  approved?: boolean;
+  shares?: number;
+  checks?: Check[];
+  sizing?: Record<string, unknown> & { steps?: string[] };
+}
+
+export interface Trail {
+  setup?: Record<string, unknown>;
+  checks?: Check[];
+  features?: Record<string, number | null>;
+  risk?: RiskTrail;
+  ml?: MLTrail | null;
+  rationale?: string | null;
+  [extra: string]: unknown;
+}
+
+export interface AuditEvent {
+  id: number;
+  at: string | null;
+  from_status: string | null;
+  to_status: string;
+  actor: string;
+  note?: string | null;
+}
+
+export interface ProposalDetail extends ProposalSummary {
+  rationale?: string | null;
+  trail: Trail;
+  orders: Record<string, unknown>[];
+  audit: AuditEvent[];
+  actions: string[];
+}
+
+export interface ProposalList {
+  items: ProposalSummary[];
+  count: number;
+}
+
+export interface Bar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  vwap: number | null;
+}
+
+export interface Level {
+  name: string;
+  price: number;
+  source: string;
+}
+
+export interface BarsResponse {
+  proposal_id: number;
+  symbol: string;
+  session_date: string;
+  feed: string;
+  proposal_time: number | null;
+  bars: Bar[];
+  levels: Level[];
+}
+
+export interface Health {
+  status: string;
+  time: string;
+  paper_only: boolean;
+  db: string;
+  broker_configured: boolean;
+  ws_clients: number;
+}
+
+export type ProposalEvent = {
+  type: "proposal.created" | "proposal.updated";
+  at?: string;
+  proposal: ProposalSummary;
+};
+
+export type ServerMessage =
+  | ProposalEvent
+  | { type: "hello"; at?: string }
+  | { type: "pong"; at?: string }
+  | { type: string; [k: string]: unknown };
+
+export interface ListResponse<T> {
+  items: T[];
+  count: number;
+}

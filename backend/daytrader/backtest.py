@@ -61,6 +61,14 @@ class BacktestConfig:
     max_daily_loss_pct: float | None = None  # default: settings.max_daily_loss_pct
     max_bars: int = 120
     exit_minutes_before_close: int = 5
+    # Daily trade budget ("top k per day"). None = unlimited.
+    max_trades_per_day: int | None = None
+    # How setups compete for slots and the daily budget:
+    #   "time":      in time order; setups in the same minute go best-score first (tradable live)
+    #   "hindsight": each day keeps only its k best-scored setups, chosen with the whole day's
+    #                scores in view. NOT tradable live (you can't see 2pm setups at 10am); it
+    #                shows the ceiling for ranking within a day.
+    selection: str = "time"
 
     def resolved(self) -> "BacktestConfig":
         s = get_settings()
@@ -186,12 +194,35 @@ def _simulate_portfolio(
 ) -> tuple[pd.DataFrame, Counter]:
     skipped: Counter = Counter()
     taken: list[dict] = []
-    order = sorted(fills, key=lambda x: (x[0].timestamp, x[0].symbol, x[0].strategy, x[0].side))
-    for setup, f in order:
-        score = float(scorer(setup)) if scorer is not None else float("nan")
-        if scorer is not None and not score >= min_score:
-            skipped["filtered"] += 1
-            continue
+    scored = [(s, f, float(scorer(s)) if scorer is not None else float("nan")) for s, f in fills]
+    if scorer is not None:
+        kept = [x for x in scored if x[2] >= min_score]
+        skipped["filtered"] += len(scored) - len(kept)
+        scored = kept
+    k = cfg.max_trades_per_day
+    if k is not None and cfg.selection == "hindsight":
+        by_day: dict = {}
+        for x in scored:
+            by_day.setdefault(x[0].timestamp.date(), []).append(x)
+        scored = []
+        for day_items in by_day.values():
+            day_items.sort(key=lambda x: -x[2] if x[2] == x[2] else 0.0)
+            # keep the k best *fillable* setups (an unfillable one doesn't use up budget)
+            fillable = [x for x in day_items if not isinstance(x[1], str)]
+            scored.extend(fillable[:k])
+            skipped["not_top_k"] += len(fillable) - len(fillable[:k])
+            for x in day_items:
+                if isinstance(x[1], str):
+                    skipped[x[1]] += 1
+    elif cfg.selection not in ("time", "hindsight"):
+        raise ValueError(f"unknown selection {cfg.selection!r}")
+
+    def order_key(x):
+        sc = x[2] if x[2] == x[2] else 0.0
+        return (x[0].timestamp, -sc, x[0].symbol, x[0].strategy, x[0].side)
+
+    trades_on: Counter = Counter()
+    for setup, f, score in sorted(scored, key=order_key):
         if isinstance(f, str):
             skipped[f] += 1
             continue
@@ -210,11 +241,15 @@ def _simulate_portfolio(
         if len(open_) >= cfg.max_open_positions:
             skipped["max_positions"] += 1
             continue
+        if k is not None and trades_on[day] >= k:
+            skipped["daily_budget"] += 1
+            continue
         shares = int(sizer(f.filled, equity))
         if shares <= 0:
             skipped["zero_size"] += 1
             continue
         pnl = f.pnl_per_share * shares - 2 * cfg.commission_per_share * shares
+        trades_on[day] += 1
         taken.append(
             {
                 "symbol": setup.symbol,

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import typer
@@ -97,6 +98,13 @@ def train(
     test_frac: float = typer.Option(0.2, help="Fraction of most recent days held out as the test set"),
     save: bool = typer.Option(True, help="Save the production model to the registry"),
     backtest: bool = typer.Option(True, help="Also run a portfolio backtest of the test period"),
+    target: str = typer.Option(
+        "gross_cls",
+        help="gross_cls (legacy: P(target) -> p*RR-(1-p)), net_cls, net_reg (Huber on net R) "
+        "or net_cls_iso (P(net R>0) + isotonic -> expected net R). net_* exclude the research holdout.",
+    ),
+    regime: bool = typer.Option(True, help="net_* targets: include the regime features"),
+    augment: bool = typer.Option(False, help="net_* targets: compute regime features for an older dataset first"),
 ) -> None:
     """Walk-forward train the setup scorer, report out-of-sample results, save the model."""
     from .ml.dataset import load_dataset
@@ -104,6 +112,9 @@ def train(
     from .ml.train import walk_forward
 
     ds = load_dataset(dataset)
+    if target != "gross_cls":
+        _train_net(ds, dataset, target, test_frac, save, regime, augment)
+        return
     with console.status(f"Training on {len(ds)} setups..."):
         report, final = walk_forward(ds, test_frac=test_frac)
     console.print(f"DEV {report.dev_days[0]} .. {report.dev_days[1]}   TEST {report.test_days[0]} .. {report.test_days[1]}")
@@ -143,6 +154,39 @@ def train(
 
     if save:
         path = save_model(final, report.to_dict(), dataset)
+        console.print(f"Saved model to {path}")
+
+
+def _train_net(ds: pd.DataFrame, dataset: str, target: str, test_frac: float, save: bool, regime: bool, augment: bool) -> None:
+    from .ml import netr
+    from .ml.model import save_model
+    from .ml.regime import augment as add_regime
+    from .research.report import fmt_block
+
+    if augment:
+        with console.status("Computing regime features from cached bars..."):
+            ds = add_regime(netr.dev_only(ds))
+    v = netr.Variant(f"{target}{'' if regime else '-base'}", target=target,
+                     features=list(netr.FEATURES if regime else netr.BASE_FEATURES))
+    with console.status(f"Walk-forward training {v.name} on {len(ds)} setups (holdout excluded)..."):
+        rep = netr.run(ds, v, test_frac=test_frac)
+    console.print(f"DEV {rep.dev_days[0]} .. {rep.dev_days[1]}   TEST {rep.test_days[0]} .. {rep.test_days[1]}  (research holdout excluded)")
+    console.print(f"Walk-forward AUC (net R>0): [bold]{rep.oos_auc:.3f}[/]   Test AUC: [bold]{rep.test['auc']:.3f}[/]")
+    console.print(f"Threshold {rep.threshold:+.3f} (keep top {rep.keep_frac:.0%} of OOS scores; picked on walk-forward OOS only)")
+    t = Table(title="Held-out TEST period, net of costs", header_style="bold")
+    for c in ("group", "net R [95% CI]", "hit", "trades/day"):
+        t.add_column(c)
+    t.add_row("all setups", fmt_block(rep.test["all"]), f"{rep.test['all']['hit']:.1%}", f"{rep.test['trades_per_day_all']:.1f}")
+    t.add_row("model-selected", fmt_block(rep.test["selected"]), f"{rep.test['selected']['hit']:.1%}", f"{rep.test['trades_per_day_sel']:.1f}")
+    d = rep.test["sel_minus_all"]
+    t.add_row("selected - all", f"{d['avg']:+.3f}R [{d['ci_lo']:+.3f}, {d['ci_hi']:+.3f}]", "", "")
+    for s, b in rep.by_strategy.items():
+        t.add_row(f"{s}: all", fmt_block(b["all"]), f"{b['all']['hit']:.1%}", "")
+        t.add_row(f"{s}: selected", fmt_block(b["selected"]), f"{b['selected']['hit']:.1%}", "")
+    console.print(t)
+    if save:
+        final = netr.fit_final(ds, v)
+        path = save_model(final, rep.to_dict(), dataset, features=v.features, score_type=target, calibration=rep.iso)
         console.print(f"Saved model to {path}")
 
 
@@ -191,6 +235,110 @@ def backtest(
     if out:
         res.trades.to_csv(out, index=False)
         console.print(f"Saved {len(res.trades)} trades to {out}")
+
+
+def _engine_config(enable: str, model: str, budget: int | None):
+    from dataclasses import replace as _replace
+
+    from .engine import EngineConfig
+
+    cfg = EngineConfig.from_settings()
+    if enable:
+        cfg = _replace(cfg, enabled_for_live=frozenset(x.strip() for x in enable.split(",") if x.strip()))
+    if model:
+        cfg = _replace(cfg, model=None if model.lower() == "none" else model)
+    if budget is not None:
+        cfg = _replace(cfg, daily_budget=budget)
+    return cfg
+
+
+def _print_decisions(decisions) -> None:
+    for d in decisions:
+        console.print(d.line(), markup=False, highlight=False, soft_wrap=True)
+    n = sum(d.status == "PROPOSED" for d in decisions)
+    console.print(f"[bold]{n}[/] proposed, {len(decisions) - n} shadow.")
+
+
+REPLAY_DB = f"sqlite:///{(Path(__file__).resolve().parents[1] / 'replay.db').as_posix()}"
+
+
+@app.command()
+def replay(
+    day: str = typer.Option(..., "--date", help="Past session to replay, YYYY-MM-DD"),
+    speed: float = typer.Option(0.0, help="0 = as fast as possible; N = N x real time (60 = one bar per second)"),
+    symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST"),
+    start: str = typer.Option("", help="Replay from HH:MM ET (earlier bars are warm-up)"),
+    db: str = typer.Option(REPLAY_DB, help="Proposal store for the replay (never the live database)"),
+    keep: bool = typer.Option(False, help="Keep existing rows in the replay database instead of starting fresh"),
+    enable: str = typer.Option("", help="TESTING ONLY: strategies to treat as enabled_for_live in this replay"),
+    model: str = typer.Option("", help="Model version for the model gate ('none' disables it); default ENGINE_MODEL"),
+    equity: float = typer.Option(100_000.0, help="Stub paper account equity"),
+    budget: int | None = typer.Option(None, help="Override the daily proposal budget k"),
+) -> None:
+    """Run the live engine on a past session (SIP bars, fake clock, stub $100k account).
+    Never touches the broker. Point the API at --db to watch proposals arrive."""
+    import logging
+    from datetime import time as _time
+
+    from . import proposals as P
+    from .engine import StubAccount, run_replay
+    from .proposals.models import Base
+
+    if db == get_settings().database_url:
+        raise typer.BadParameter("refusing to replay into the live proposal database; use a separate --db")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    engine_db = P.init_db(db)
+    if not keep:
+        Base.metadata.drop_all(engine_db)
+        Base.metadata.create_all(engine_db)
+    d = date.fromisoformat(day)
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+    cfg = _engine_config(enable, model, budget)
+    console.print(f"Replaying {d} for {', '.join(syms)} at {'max speed' if not speed else f'{speed:g}x'}; "
+                  f"enabled_for_live={sorted(cfg.enabled_for_live) or 'none (shadow mode)'}; model={cfg.model}; "
+                  f"db={db}")
+    eng = run_replay(
+        d, syms, cfg, speed=speed, account=StubAccount(equity=equity, buying_power=2 * equity),
+        start=_time.fromisoformat(start) if start else None,
+    )
+    _print_decisions(eng.decisions)
+
+
+@app.command()
+def engine(symbols: str = typer.Option("", help="Comma-separated; defaults to WATCHLIST")) -> None:
+    """Run the proposal engine on the live IEX stream (paper account, read-only). Strategies
+    not listed in ENGINE_ENABLED_STRATEGIES run in shadow mode."""
+    import logging
+
+    from . import proposals as P
+    from .engine.live import build_live
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    P.init_db()
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or get_settings().symbols
+    feed, eng = build_live(syms)
+    c = eng.config
+    console.print(f"Engine on {', '.join(syms)}; enabled_for_live={sorted(c.enabled_for_live) or 'none (shadow mode)'}; "
+                  f"model={c.model} ({'loaded' if eng.scorer else eng.model_error or 'disabled'}); budget k={c.daily_budget}")
+    try:
+        feed.run()
+    except KeyboardInterrupt:
+        feed.stop()
+        _print_decisions(eng.decisions)
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Bind address (localhost only by default)"),
+    port: int = typer.Option(8000, help="Port"),
+    reload: bool = typer.Option(False, help="Auto-reload on code changes (development)"),
+) -> None:
+    """Run the dashboard API (REST + websocket)."""
+    import uvicorn
+
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        console.print("[yellow]Warning: binding beyond localhost; the API has no auth yet (#23).[/]")
+    uvicorn.run("daytrader.api.app:create_app", factory=True, host=host, port=port, reload=reload)
 
 
 if __name__ == "__main__":
