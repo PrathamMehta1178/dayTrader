@@ -43,3 +43,18 @@ register(Experiment(
     strategies=lambda: [GapPlay(GapParams(mode="fill"))],
     **FAST,
 ))
+
+# --- Round 2 (pre-registered after seeing only r3-tp-v1's headline: net -0.022R, edge +0.021R, ns) ---
+register(Experiment(
+    "r3-tp-strong",
+    "H4: restricting the pullback to strongly in-play days (relvol>=2.5, >=0.6 ADR from open) raises net R "
+    "vs r3-tp-v1 (prior: trend persistence is strongest on high-volume trend days, where reversion loses)",
+    strategies=lambda: [TrendPullback(TrendPullbackParams(min_rel_volume=2.5, min_trend_adr=0.6))],
+    **FAST,
+))
+register(Experiment(
+    "r3-tp-gap",
+    "H5: requiring an opening gap >=1% in the trend direction (gap-and-go pullback) raises net R vs r3-tp-v1",
+    strategies=lambda: [TrendPullback(TrendPullbackParams(min_gap_pct=1.0))],
+    **FAST,
+))
