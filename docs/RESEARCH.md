@@ -127,6 +127,28 @@ is today's liquid names).
 | 2026-12-21 | R7 (a) net-R model finds setups, score >= threshold | 0 | n/a | n/a | OOS threshold (top 0.5%) never reached in test; "expected R > 0" gives 789 trades at -0.065 [-0.51, +0.36]; test AUC 0.491 |
 | 2026-12-21 | R7 (b) cross-sectional: long top 3 / short bottom 3 per slot | 8,280 | -0.040 [-0.061, -0.017] | +0.008 [-0.013, +0.029] | model test period; rank IC +0.001; 0/7 months; flat by score decile |
 | 2026-12-21 | R7 (c) = (a) + first 3 per day | 0 | n/a | n/a | same as (a) |
+| 2026-12-22 | R1 r1-ref (36 symbols, today's stops, 1 baseline draw) | 21,092 | -0.136 [-0.161, -0.109] | -0.013 [-0.044, +0.018] | gross -0.011, cost 0.125; reference for the R1 fast-set runs |
+| 2026-12-22 | R1 H1 r1-floor (stop wide enough that cost <= 0.05R) | 21,092 | -0.048 [-0.066, -0.032] | -0.011 [-0.027, +0.005] | gross -0.006, cost 0.042; 5/33 months |
+| 2026-12-22 | R1 H2 r1-adr (stop >= 0.4 x avg daily range, + floor) | 21,092 | -0.040 [-0.055, -0.025] | -0.008 [-0.021, +0.005] | gross -0.006, cost 0.034 |
+| 2026-12-22 | R1 H3 r1-atr15 (stop >= 3 x 15-min ATR, + floor) | 21,092 | -0.032 [-0.044, -0.021] | -0.007 [-0.018, +0.003] | gross -0.005, cost 0.027; widest stops (median 1.4%) |
+| 2026-12-22 | R1 H4 r1-tf5 (signals on 5-min bars) | 6,799 | -0.084 [-0.122, -0.043] | -0.009 [-0.047, +0.031] | gross +0.004, cost 0.088; 9/33 months (row logged twice, same numbers: a re-summary, not a second try) |
+| 2026-12-22 | R1 H5 r1-tf5-floor (5-min signals + cost floor) | 6,799 | -0.050 [-0.079, -0.019] | -0.022 [-0.049, +0.004] | gross -0.004, cost 0.046 |
+| 2026-12-22 | R1 H6 r1-floor-partial (half off at +1R, then breakeven) | 21,092 | -0.047 [-0.063, -0.032] | -0.010 [-0.026, +0.004] | same as H1: exits change nothing |
+| 2026-12-22 | R1 H7 r1-floor-trail (trail by 1R once +1R) | 21,092 | -0.049 [-0.065, -0.033] | -0.011 [-0.026, +0.005] | same as H1 |
+| 2026-12-22 | R1 H8 r1-floor-stale (exit at bar 30 unless +0.5R) | 21,092 | -0.051 [-0.064, -0.037] | -0.009 [-0.022, +0.004] | 1/33 months |
+| 2026-12-22 | R1 r1-adr-full (H2 confirmation, 109 symbols, 3 draws) | 62,260 | -0.043 [-0.055, -0.030] | -0.013 [-0.023, -0.003] | gross -0.010, cost 0.033; 4/33 months; held, but still negative |
+
+### R1 summary (stops, exits, timeframe, issue #42)
+- **Wider stops look better in R only because of how R is measured.** In basis points of position value,
+  every variant makes about -1 to 0 bps before costs, pays 3.6-4.2 bps in costs and nets -4 to -6 bps a
+  trade (baseline: -0.73 gross, 3.89 cost; r1-adr-full: -1.31 gross, 3.76 cost). With fixed-risk sizing a
+  wider stop just means a smaller position. Compare future variants in bps or same-dollar P&L, not net R.
+- **Exits are not a lever:** partial profit, trailing stop and stale-trade exits all match the plain floor.
+- **ORB on 5-min bars** has the only positive gross (about +3-4 bps against about 4.7 bps cost): break-even
+  at best.
+- Verdict: no variant meets the success criteria. The edge has to come from entries or selection, and
+  R2, R3, R4 and R7 found none intraday. Kept as plumbing: `exits.py` (exit policies), `OnTimeframe`,
+  `WiderStops`, `data/resample.py`. The holdout was not touched.
 
 ### R7 summary (ML setup discovery, issue #55)
 - **No edge.** A model scanning a candidate grid does no better than one grading rule setups: walk-forward

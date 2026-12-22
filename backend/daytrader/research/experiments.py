@@ -13,6 +13,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Any
 
 import pandas as pd
 
@@ -40,6 +41,7 @@ class Experiment:
     symbols: list[str] | None = None  # None = research universe
     baseline_draws: int = 3
     tags: list[str] = field(default_factory=list)
+    exit_policy: Any = None  # exits.ExitPolicy; None = fixed stop/target (label_setup)
     # Optional custom dataset builder (e, workers, progress) -> DataFrame with the report's columns
     # (timestamp, strategy, side, net_r, r_multiple, cost_r, ...). None = ml.dataset.build_dataset.
     builder: Callable | None = None
@@ -103,6 +105,7 @@ def load_or_build(e: Experiment, workers: int = 1, rebuild: bool = False, progre
         cost=e.cost,
         baseline_draws=e.baseline_draws,
         workers=workers,
+        **({"exit_policy": e.exit_policy} if e.exit_policy is not None else {}),
     )
     DATASET_DIR.mkdir(parents=True, exist_ok=True)
     ds.to_parquet(path)

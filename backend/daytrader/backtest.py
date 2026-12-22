@@ -117,9 +117,14 @@ def simulate_fill(
     slippage_bps: float = 2.0,
     max_bars: int = 120,
     exit_minutes_before_close: int = 5,
+    exit_policy=None,
 ) -> Fill | str:
     """Simulate entry at the next bar's open and the exit path. Returns a Fill, or a skip
-    reason: "no_next_bar", "gapped" or "no_exit_window"."""
+    reason: "no_next_bar", "gapped" or "no_exit_window".
+
+    `exit_policy` (an `exits.ExitPolicy`) replaces the fixed stop/target exit; None (default)
+    keeps `label_setup`. With partial exits, `exit_price` is the size-weighted average after
+    slippage on market legs."""
     if setup.timestamp not in df.index:
         return "no_next_bar"
     i = df.index.get_loc(setup.timestamp)
@@ -136,6 +141,15 @@ def simulate_fill(
             return "gapped"
 
     filled = replace(setup, entry=fill)
+    if exit_policy is not None:
+        res = exit_policy.run(filled, df, max_bars=max_bars, exit_minutes_before_close=exit_minutes_before_close)
+        if res is None:
+            return "no_exit_window"
+        last = res.last
+        return Fill(
+            setup, filled, df.index[i + 1], fill, df.index[last.j], float(res.avg_price(slip, long)),
+            res.outcome, last.j - i,
+        )
     lab = label_setup(filled, df, max_bars=max_bars, exit_minutes_before_close=exit_minutes_before_close)
     if lab is None:
         return "no_exit_window"
