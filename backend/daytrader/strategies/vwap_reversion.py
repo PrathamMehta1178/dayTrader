@@ -44,6 +44,13 @@ class VWAPReversion(Strategy):
             & (atr > 0)
             & (stretch.abs() >= self.p.min_stretch_atr)
         )
+        # Necessary conditions from evaluate(): RSI extreme and a reversal bar on the fade side.
+        # Same arithmetic as evaluate(), so it never rejects a bar evaluate() would accept.
+        body = df["close"] - df["open"]
+        min_body = self.p.min_body_atr * atr
+        long_ok = (stretch < 0) & (df["rsi"] <= self.p.rsi_oversold) & (body >= min_body)
+        short_ok = (stretch > 0) & (df["rsi"] >= self.p.rsi_overbought) & (df["open"] - df["close"] >= min_body)
+        ok = ok & (long_ok | short_ok)
         return ok.fillna(False).to_numpy()
 
     def evaluate(self, df: pd.DataFrame, i: int, symbol: str) -> Setup | None:

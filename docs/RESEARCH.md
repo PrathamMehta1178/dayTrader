@@ -117,6 +117,21 @@ is today's liquid names).
 | 2026-12-21 | r6-breakout-short (R6 H5: mirror short) | 1,508 | -0.251 [-0.341, -0.153] | -0.032 [-0.110, +0.043] | 8/33 months |
 | 2026-12-21 | r6-rsi2moc-long (R6 H6: H2 decided 15:50, market-on-close entry) | 2,210 | **+0.072 [+0.031, +0.109]** | +0.041 [-0.002, +0.083] | gross +0.087, cost 0.016 (18%); 23/33 months; 2025H1 -0.025; best R6 result, below +0.10 |
 | 2026-12-21 | r6-rsi2moc2-long (R6 H7: MOC entry and MOC exit) | 2,220 | +0.060 [+0.026, +0.095] | +0.039 [+0.003, +0.074] | 25/33 months; 2025H1 -0.004 |
+| 2026-12-21 | R2 H0 control (36 symbols): VWAP / ORB | 21,092 (both) | -0.150 [-0.177, -0.120] / -0.021 [-0.082, +0.039] | -0.021 / +0.049 [-0.009, +0.107] | fast subset, 1 baseline draw |
+| 2026-12-21 | R2 H1-H5 VWAP trend-day filters (stretch, rel-vol, SPY trend, gap, range) | 7,583-17,844 | -0.126 to -0.149 | -0.015 to -0.040 | no single filter lifts gross above ~0 |
+| 2026-12-21 | R2 H6 VWAP confirmation entry | 15,771 | -0.138 [-0.170, -0.109] | -0.023 [-0.059, +0.009] | waiting for the turn doesn't fix early entries |
+| 2026-12-21 | R2 H7 all 5 trend-day filters (36 sym) -> C1 full 109 | 3,600 -> 11,072 | -0.127 -> -0.142 [-0.175, -0.109] | +0.025 -> -0.020 [-0.055, +0.015] | fast-subset edge did not replicate |
+| 2026-12-21 | R2 H8 ORB + SPY alignment (36 sym) -> C2 full 109 | 1,699 -> 4,925 | -0.011 -> -0.032 [-0.084, +0.027] | +0.030 -> +0.014 [-0.034, +0.065] | SPY alignment adds nothing |
+| 2026-12-21 | R2 H9 failed-breakout fade | 14,749 | -0.118 [-0.140, -0.096] | -0.020 [-0.049, +0.008] | loses |
+
+### R2 summary (entry filters, issue #43)
+- **No filter works.** No trend-day filter or confirmation entry lifts VWAP reversion's gross above about 0R;
+  costs (~0.13R per trade, 74% of setups at the 0.25% stop floor) are essentially the whole loss.
+- **ORB:** gross about +0.03 to +0.04R, net about -0.03R; edge vs the clean baseline +0.014 to +0.017R with
+  a CI including 0. SPY alignment adds nothing; fading failed breakouts loses. Recommendation: drop ORB as
+  an edge source.
+- Kept as plumbing: `FilteredStrategy` (filters add checks to the decision trail), a 100x faster VWAP
+  prefilter (identical results).
 
 ### R6 summary (longer horizon vs costs, issue #52)
 - **Costs stop mattering on daily holds:** 0.014-0.020R per trade (5 bps/side flat, 7-21% of gross) vs
