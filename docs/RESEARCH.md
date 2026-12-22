@@ -105,3 +105,5 @@ is today's liquid names).
 | date | experiment | trades | net avg R (95% CI) | vs baseline | notes |
 |---|---|---|---|---|---|
 | 2026-12-21 | baseline: ORB + VWAP, 25 mega-caps, 12 mo | 5,113 | -0.029 (±0.043), before costs | VWAP -0.03 vs random -0.47 | costs 0.06-0.14R/trade not yet included |
+| 2026-12-21 | baseline-megacap-y2026 (R0 harness, dev to 2026-09-30) | 3,946 | -0.143 [-0.194, -0.094] | -0.070 [-0.135, -0.009] | gross -0.013, cost 0.130; 0/10 months positive |
+| 2026-12-21 | **baseline** (109 symbols, 2024-01..2026-09) | 62,256 | **-0.140 [-0.159, -0.120]** | -0.021 [-0.042, -0.001] | gross -0.016, cost 0.124; orb -0.038 [-0.079, +0.003], vwap -0.152; 0/33 months positive |
