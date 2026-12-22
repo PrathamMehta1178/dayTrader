@@ -31,15 +31,38 @@ H4 r6-breakout-long: close above the highest close of the prior 20 sessions -> b
    or after 40 closes. Expect small positive net (+0.0..+0.1R): time-series momentum is weak in
    single large caps; most of the gross probably matches the random baseline (market drift).
 H5 r6-breakout-short: mirror (close below the lowest close of the prior 20 sessions). Expect <= 0.
+
+Round 1 results (dev): costs fell to 0.014-0.020R (7-21% of |gross|) as hypothesised. RSI(2) long
++0.057R [+0.018, +0.094], edge vs baseline +0.046R [+0.011, +0.082], 24/33 months: real entry
+information but below the +0.10R bar. Breakout long +0.272R but the random baseline is +0.294R:
+pure long drift, no timing edge. Both shorts negative.
+
+ROUND 2 (pre-registered 2026-12-21, after round 1; one execution question, no parameter changes)
+-----------------------------------------------------------------------------------------------
+Short-term reversal returns are known to accrue partly overnight; H2 waits for the next open and
+gives that up. Test the same RSI(2) long rule decided at ~15:50 from the last minute bar before the
+close auction (proxy close; SMA/RSI use real closes through t-1 plus the proxy) and entered
+market-on-close (official close + 5 bps). Stop = 2.5 x the previous day's ATR14 below the proxy.
+H6 r6-rsi2moc-long: MOC entry, exit as H2 (next open after a close > SMA5, or 10 closes).
+   Expect net above H2 by +0.02..+0.05R; still probably < +0.10R.
+H7 r6-rsi2moc2-long: MOC entry AND MOC exit (exit decided at 15:50 on proxy > SMA5, filled at that
+   close; 10-close time exit at the close). The original Connors execution. Expect similar to H6
+   (the exit-side overnight is small once the bounce has happened).
 """
 
 from __future__ import annotations
 
 from datetime import date
 
-from ..strategies.daily_swing import BreakoutParams, NDayBreakout, RSI2MeanReversion, RSI2Params
+from ..strategies.daily_swing import (
+    BreakoutParams,
+    NDayBreakout,
+    RSI2MeanReversion,
+    RSI2MeanReversionMOC,
+    RSI2Params,
+)
 from . import hold_close
-from .daily import DAILY_COST, daily_builder
+from .daily import DAILY_COST, daily_builder, moc_builder
 from .experiments import Experiment, register
 
 DEV_END = date(2026, 9, 30)
@@ -91,5 +114,27 @@ register(
         end=DEV_END,
         builder=daily_builder(lambda: [NDayBreakout(BreakoutParams(side="short"))]),
         tags=["r6", "daily"],
+    )
+)
+
+# Round 2
+register(
+    Experiment(
+        "r6-rsi2moc-long",
+        "R6 H6: RSI(2)<10 above SMA200 decided 15:50, MOC entry; exit next open after close>SMA5 or 10d; 2.5ATR stop",
+        cost=DAILY_COST,
+        end=DEV_END,
+        builder=moc_builder(lambda: [RSI2MeanReversionMOC(RSI2Params(side="long"))]),
+        tags=["r6", "daily", "moc"],
+    )
+)
+register(
+    Experiment(
+        "r6-rsi2moc2-long",
+        "R6 H7: as H6 but the SMA5/time exits are also MOC (decided 15:50, filled at the close)",
+        cost=DAILY_COST,
+        end=DEV_END,
+        builder=moc_builder(lambda: [RSI2MeanReversionMOC(RSI2Params(side="long"), moc_exit=True)]),
+        tags=["r6", "daily", "moc"],
     )
 )

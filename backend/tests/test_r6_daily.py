@@ -188,3 +188,41 @@ def test_daily_cache_roundtrip(tmp_path, monkeypatch):
     a = dd.get_daily_bars("X", date(2024, 1, 1), date(2024, 1, 5))
     b = dd.get_daily_bars("X", date(2024, 1, 2), date(2024, 1, 4))
     assert len(calls) == 1 and len(a) == 3 and len(b) == 3
+
+
+def test_close_proxy_indicators_match_recompute_and_are_causal():
+    from daytrader.strategies.daily_swing import add_close_proxy
+
+    df = prepare_daily(daily_frame(_uptrend_with_dip()))
+    proxy = df["close"] * 0.99
+    p = add_close_proxy(df, proxy)
+    for t in (210, 230, len(df) - 4):
+        alt = df.copy()
+        alt.iloc[t, alt.columns.get_loc("close")] = proxy.iat[t]
+        ref = prepare_daily(alt[["open", "high", "low", "close", "volume"]])
+        for a, b in (("sma5_p", "sma5"), ("sma200_p", "sma200"), ("rsi2_p", "rsi2")):
+            assert p[a].iat[t] == pytest.approx(ref[b].iat[t])
+    # row t never uses the real close of day t or anything later
+    df2 = df.copy()
+    df2.iloc[230:, df2.columns.get_loc("close")] *= 5
+    p2 = add_close_proxy(prepare_daily(df2[["open", "high", "low", "close", "volume"]]), proxy)
+    for col in ("sma5_p", "sma200_p", "rsi2_p", "atr14_prev"):
+        assert p[col].iat[230] == pytest.approx(p2[col].iat[230])
+
+
+def test_moc_entry_at_close_and_moc_exit():
+    from daytrader.research.daily import simulate_daily_moc
+    from daytrader.strategies.daily_swing import RSI2MeanReversionMOC
+
+    df = daily_frame([100, 100, 101, 103, 104], opens=[100, 100, 100.5, 101.5, 103.5])
+    df["close_p"] = df["close"]
+    df["sma5_p"] = [np.nan, np.nan, 102.0, 102.0, 102.0]  # proxy close 103 > 102 on day 3
+    s = RSI2MeanReversionMOC(moc_exit=True)
+    f = simulate_daily_moc("long", 1, 95.0, df, s, 10.0)
+    assert f.entry_i == 1 and f.entry_price == pytest.approx(100 * 1.001)
+    assert (f.outcome, f.exit_i) == ("rule", 3) and f.exit_price == pytest.approx(103 * 0.999)
+    # overnight gap through the stop after an MOC entry exits at the open
+    g = daily_frame([100, 100, 90], opens=[100, 100, 91], lows=[99, 99, 89])
+    g["close_p"], g["sma5_p"] = g["close"], np.nan
+    f = simulate_daily_moc("long", 1, 95.0, g, s, 0.0)
+    assert (f.outcome, f.exit_i, f.exit_price) == ("stop", 2, 91.0)

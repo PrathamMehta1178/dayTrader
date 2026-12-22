@@ -227,3 +227,148 @@ def daily_builder(strategies):
         )
 
     return build
+
+
+# ---------------------------------------------------------------------------------------------
+# Round 2: market-on-close (MOC) execution for the RSI(2) pullback.
+# The decision uses the last 1-minute bar before the close auction (the bar that ends 10 minutes
+# before the close, i.e. 15:49-15:50 on a normal day) as a proxy close; the fill is that day's
+# official close plus slippage. Minute bars only exist from 2023-11, so this runs on the dev period.
+# ---------------------------------------------------------------------------------------------
+PROXY_MINUTES_BEFORE_CLOSE = 10
+
+
+def close_proxy(symbol: str, start: date, end: date) -> pd.Series:
+    """Per session: close of the 1-min bar that ends PROXY_MINUTES_BEFORE_CLOSE before the close."""
+    from ..data.calendar import session_closes
+    from ..data.historical import get_bars
+
+    closes = session_closes(start, end)
+    bars = get_bars(symbol, start, end)
+    if bars.empty:
+        return pd.Series(dtype=float)
+    mins = bars.index.hour * 60 + bars.index.minute
+    d = pd.Series(bars.index.date, index=bars.index)
+    cutoff = d.map(lambda x: closes[x].hour * 60 + closes[x].minute - PROXY_MINUTES_BEFORE_CLOSE - 1).to_numpy()
+    sel = bars[(mins <= cutoff)]
+    last = sel.groupby(sel.index.date)["close"].last()
+    last.index = pd.DatetimeIndex(pd.to_datetime(last.index)).tz_localize(NY)
+    return last
+
+
+def simulate_daily_moc(side: Side, i: int, stop: float, df: pd.DataFrame, strat, slippage_bps: float) -> DailyFill | str:
+    """Entry at the official close of day i (MOC). Then, from day i+1: an open beyond the stop exits at
+    the open, an intraday touch exits at the stop; the exit rule is decided at the 15:50 proxy and filled
+    at that day's close if `strat.moc_exit`, else decided on the real close and filled next open.
+    Time exit after `max_hold_days` closes (same execution as the rule exit)."""
+    n = len(df)
+    o, h, lo, c = (df[k].to_numpy(dtype=float) for k in ("open", "high", "low", "close"))
+    long = side == "long"
+    slip = slippage_bps / 1e4
+    adverse_exit = (lambda px: px * (1 - slip)) if long else (lambda px: px * (1 + slip))
+    raw = c[i]
+    fill = raw * (1 + slip) if long else raw * (1 - slip)
+    for px in (raw, fill):
+        if (long and px <= stop) or (not long and px >= stop):
+            return "gapped"
+    if i + 1 >= n:
+        return "no_next_bar"
+    for j in range(i + 1, n):
+        if (long and o[j] <= stop) or (not long and o[j] >= stop):
+            return DailyFill(i, fill, j, adverse_exit(o[j]), "stop", j - i)
+        if (long and lo[j] <= stop) or (not long and h[j] >= stop):
+            return DailyFill(i, fill, j, adverse_exit(stop), "stop", j - i)
+        held = j - i
+        if strat.moc_exit:
+            outcome = "rule" if strat.exit_at_proxy(df, j, side) else "time" if held >= strat.max_hold_days else None
+            if outcome:
+                return DailyFill(i, fill, j, adverse_exit(c[j]), outcome, j - i)
+        else:
+            outcome = "rule" if strat.exit_at_close(df, j, i, side) else "time" if held >= strat.max_hold_days else None
+            if outcome:
+                if j + 1 < n:
+                    return DailyFill(i, fill, j + 1, adverse_exit(o[j + 1]), outcome, j + 1 - i)
+                return DailyFill(i, fill, j, adverse_exit(c[j]), "end", j - i)
+    return DailyFill(i, fill, n - 1, adverse_exit(c[n - 1]), "end", n - 1 - i)
+
+
+def moc_rows(
+    symbol: str, df: pd.DataFrame, start: date, end: date, strat, cost: CostModel = DAILY_COST,
+    baseline_draws: int = 3, seed: int = 0,
+) -> list[dict]:
+    """Like daily_rows, for MOC strategies (df must have add_close_proxy columns). The stop is set
+    from the 15:50 proxy price; the baseline draws random MOC entry days in [i, i+20]."""
+    rng = np.random.default_rng(seed)
+    bps = cost.slippage_bps(None)
+    days = df.index.date
+    proxy = df["close_p"].to_numpy(dtype=float)
+    closes = df["close"].to_numpy(dtype=float)
+    rows = []
+    last_exit = -1
+    for i in range(len(df)):
+        if days[i] < start or days[i] > end or i <= last_exit:  # re-entry from the day after an exit
+            continue
+        side = strat.signal(df, i)
+        if side is None:
+            continue
+        risk = strat.stop_distance(df, i)
+        if not np.isfinite(risk) or risk <= 0:
+            continue
+        sign = 1.0 if side == "long" else -1.0
+        stop = proxy[i] - sign * risk
+        net = simulate_daily_moc(side, i, stop, df, strat, bps)
+        gross = simulate_daily_moc(side, i, stop, df, strat, 0.0)
+        row = {
+            "symbol": symbol, "strategy": strat.name, "side": side,
+            "timestamp": pd.Timestamp(days[i].isoformat() + " 15:50", tz=NY),
+            "signal_close": proxy[i], "stop": stop, "risk": risk, "risk_pct": risk / proxy[i] * 100, "slippage_bps": bps,
+        }
+        if isinstance(net, str):
+            row |= {"net_r": np.nan, "net_outcome": None, "skip_reason": net, "r_multiple": np.nan, "cost_r": np.nan}
+        else:
+            g = _pnl(side, gross) / risk if not isinstance(gross, str) else np.nan
+            n_r = _pnl(side, net) / risk
+            row |= {
+                "entry": net.entry_price, "entry_day": df.index[net.entry_i], "exit_day": df.index[net.exit_i],
+                "days_held": net.days_held, "net_r": n_r, "net_outcome": net.outcome, "skip_reason": None,
+                "r_multiple": g, "cost_r": g - n_r,
+            }
+            last_exit = net.exit_i
+        if baseline_draws:
+            hi = min(i + BASELINE_WINDOW, len(df) - 2)
+            out = []
+            for r in (rng.integers(i, hi + 1, size=baseline_draws) if hi >= i else []):
+                if not np.isfinite(proxy[r]):
+                    continue
+                rk = risk / proxy[i] * proxy[r]
+                f = simulate_daily_moc(side, int(r), proxy[r] - sign * rk, df, strat, bps)
+                if not isinstance(f, str):
+                    out.append(_pnl(side, f) / rk)
+            row["baseline_net_r"] = float(np.mean(out)) if out else np.nan
+        rows.append(row)
+    return rows
+
+
+def moc_builder(strategies):
+    """Experiment.builder for MOC daily strategies."""
+
+    def build(e, workers: int = 1, progress=None) -> pd.DataFrame:
+        from ..strategies.daily_swing import add_close_proxy
+        from .universe import load_universe
+
+        rows: list[dict] = []
+        for sym in e.symbols or load_universe():
+            if progress:
+                progress(sym)
+            df = load_daily_frame(sym, e.start, e.end)
+            if df.empty:
+                continue
+            df = add_close_proxy(df, close_proxy(sym, e.start, e.end))
+            for strat in strategies():
+                rows.extend(moc_rows(sym, df, e.start, e.end, strat, e.cost, e.baseline_draws, seed=zlib.crc32(sym.encode())))
+        out = pd.DataFrame(rows)
+        if not out.empty:
+            out = out.sort_values(["timestamp", "symbol", "strategy"]).reset_index(drop=True)
+        return out
+
+    return build

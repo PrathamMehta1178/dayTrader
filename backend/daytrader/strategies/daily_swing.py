@@ -38,6 +38,7 @@ def prepare_daily(df: pd.DataFrame) -> pd.DataFrame:
     df["sma200"] = c.rolling(200).mean()
     delta = c.diff()
     gain, loss = _wilder(delta.clip(lower=0), 2), _wilder(-delta.clip(upper=0), 2)
+    df["rsi2_ag"], df["rsi2_al"] = gain, loss  # Wilder state, for intraday (proxy-close) updates
     rs = gain / loss.replace(0, np.nan)
     df["rsi2"] = (100 - 100 / (1 + rs)).where(loss > 0, 100.0)
     df.loc[df.index[0], "rsi2"] = np.nan
@@ -47,6 +48,29 @@ def prepare_daily(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[df.index[:14], "atr14"] = np.nan  # warm-up
     df["hh20"] = c.rolling(20).max()  # highest close of the last 20 sessions, incl. today
     df["ll20"] = c.rolling(20).min()
+    return df
+
+
+def _rsi_from(ag: pd.Series, al: pd.Series) -> pd.Series:
+    rs = ag / al.replace(0, np.nan)
+    return (100 - 100 / (1 + rs)).where(al > 0, 100.0)
+
+
+def add_close_proxy(df: pd.DataFrame, proxy: pd.Series) -> pd.DataFrame:
+    """Indicators as they would read at ~15:50 on each day, with `proxy` (the last price before the
+    close auction) standing in for that day's close. Row t uses real closes through t-1 and the
+    proxy at t, so a market-on-close order can be decided before the close. Needs prepare_daily()."""
+    df = df.copy()
+    p = proxy.reindex(df.index).astype(float)
+    c = df["close"]
+    df["close_p"] = p
+    for n in (5, 200):
+        df[f"sma{n}_p"] = (c.shift(1).rolling(n - 1).sum() + p) / n
+    d = p - c.shift(1)
+    ag = df["rsi2_ag"].shift(1) * 0.5 + d.clip(lower=0) * 0.5
+    al = df["rsi2_al"].shift(1) * 0.5 + (-d).clip(lower=0) * 0.5
+    df["rsi2_p"] = _rsi_from(ag, al).where(p.notna())
+    df["atr14_prev"] = df["atr14"].shift(1)
     return df
 
 
@@ -143,3 +167,33 @@ class NDayBreakout(DailyStrategy):
         if side == "long":
             return bool(closes[-1] < closes.max() - self.p.trail_atr * atr)
         return bool(closes[-1] > closes.min() + self.p.trail_atr * atr)
+
+
+class RSI2MeanReversionMOC(RSI2MeanReversion):
+    """RSI(2) pullback decided at ~15:50 from the proxy close and entered market-on-close the same day
+    (instead of the next open). The stop distance uses the previous day's ATR (known at 15:50).
+    With `moc_exit`, the SMA5 exit is also decided at 15:50 and filled at that day's close."""
+
+    def __init__(self, p: RSI2Params | None = None, moc_exit: bool = False) -> None:
+        super().__init__(p)
+        self.moc_exit = moc_exit
+        self.name = f"rsi2moc{'2' if moc_exit else ''}_{self.p.side}"
+
+    def signal(self, df: pd.DataFrame, i: int) -> Side | None:
+        c, sma200, rsi = df["close_p"].iat[i], df["sma200_p"].iat[i], df["rsi2_p"].iat[i]
+        if not (np.isfinite(c) and np.isfinite(sma200) and np.isfinite(rsi) and np.isfinite(df["atr14_prev"].iat[i])):
+            return None
+        if self.p.side == "long" and c > sma200 and rsi < self.p.rsi_entry:
+            return "long"
+        if self.p.side == "short" and c < sma200 and rsi > 100 - self.p.rsi_entry:
+            return "short"
+        return None
+
+    def stop_distance(self, df: pd.DataFrame, i: int) -> float:
+        return float(self.p.stop_atr * df["atr14_prev"].iat[i])
+
+    def exit_at_proxy(self, df: pd.DataFrame, j: int, side: Side) -> bool:
+        c, sma5 = df["close_p"].iat[j], df["sma5_p"].iat[j]
+        if not (np.isfinite(c) and np.isfinite(sma5)):
+            return False
+        return bool(c > sma5) if side == "long" else bool(c < sma5)
