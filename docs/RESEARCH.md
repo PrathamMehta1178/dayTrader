@@ -123,6 +123,19 @@ is today's liquid names).
 | 2026-12-21 | R2 H7 all 5 trend-day filters (36 sym) -> C1 full 109 | 3,600 -> 11,072 | -0.127 -> -0.142 [-0.175, -0.109] | +0.025 -> -0.020 [-0.055, +0.015] | fast-subset edge did not replicate |
 | 2026-12-21 | R2 H8 ORB + SPY alignment (36 sym) -> C2 full 109 | 1,699 -> 4,925 | -0.011 -> -0.032 [-0.084, +0.027] | +0.030 -> +0.014 [-0.034, +0.065] | SPY alignment adds nothing |
 | 2026-12-21 | R2 H9 failed-breakout fade | 14,749 | -0.118 [-0.140, -0.096] | -0.020 [-0.049, +0.008] | loses |
+| 2026-12-21 | R7 H0: every grid candidate (30-min slots, both sides, 109 symbols) | 1,484,820 | -0.048 [-0.049, -0.047] | n/a | sanity: gross +0.001, cost 0.049 (net = minus cost) |
+| 2026-12-21 | R7 (a) net-R model finds setups, score >= threshold | 0 | n/a | n/a | OOS threshold (top 0.5%) never reached in test; "expected R > 0" gives 789 trades at -0.065 [-0.51, +0.36]; test AUC 0.491 |
+| 2026-12-21 | R7 (b) cross-sectional: long top 3 / short bottom 3 per slot | 8,280 | -0.040 [-0.061, -0.017] | +0.008 [-0.013, +0.029] | model test period; rank IC +0.001; 0/7 months; flat by score decile |
+| 2026-12-21 | R7 (c) = (a) + first 3 per day | 0 | n/a | n/a | same as (a) |
+
+### R7 summary (ML setup discovery, issue #55)
+- **No edge.** A model scanning a candidate grid does no better than one grading rule setups: walk-forward
+  AUC 0.485, test AUC 0.491, net R flat across score deciles. Cross-sectional ranking (the most plausible
+  place for skill) has rank IC ~0; its gross edge (+0.009R) is about a fifth of costs.
+- The model's stable top features are all market-level (SPY volatility, range used, VWAP distance, RSI,
+  time of day): it learned when the whole market moves, not which stock to pick.
+- Cost floor: keeping cost < 0.05R needs stops >= 0.8% of price, so ~93% of these 60-minute trades end at
+  the time limit. Same cost wall as every intraday track. Stopped after round 1 (no lead to pre-register).
 
 ### R2 summary (entry filters, issue #43)
 - **No filter works.** No trend-day filter or confirmation entry lifts VWAP reversion's gross above about 0R;
