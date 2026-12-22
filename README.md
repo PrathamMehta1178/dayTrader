@@ -49,8 +49,8 @@ Alpaca market data ──► rule strategies ──► ML scorer ──► risk 
 | Risk | Position sizing, daily loss limit, max positions, PDT check | 🔜 |
 | Explain | Ollama-written rationale per proposal | 🔜 |
 | Workflow | Proposal lifecycle (proposed → approved → filled → closed) in SQLite | 🔜 |
-| UI | React dashboard: live feed, proposal detail, approve/reject | 🔜 |
-| UI | Chart with entry/stop/target, checks table, SHAP bars | 🔜 |
+| UI | React dashboard: live feed, proposal detail, approve/reject | ✅ written |
+| UI | Chart with entry/stop/target, checks table, SHAP bars | ✅ written |
 | Alerts | Gmail email alerts with link to the dashboard | 🔜 |
 | Execution | Alpaca paper bracket orders, position sync, end-of-day flatten | 🔜 |
 
@@ -89,6 +89,43 @@ uv run pytest
 uv run daytrader scan --date 2026-12-18 --symbols AAPL,NVDA
 ```
 
+## Run the dashboard
+
+Two terminals:
+
+```bash
+# 1. API (REST + websocket) on http://127.0.0.1:8000
+cd backend
+uv run daytrader serve
+
+# 2. Dashboard on http://localhost:5173 (proxies /api and /ws to the API)
+cd frontend
+npm install        # first time only
+npm run dev
+```
+
+The dashboard has a live proposal feed, a detail page for each proposal (chart, every check, ML score,
+sizing, rationale, audit trail), approve/reject with a confirm step, and a read-only view of the paper
+account. Every page shows the "Paper trading — fake money only" banner. Approving only changes the
+proposal's status for now; sending the order to Alpaca is #28.
+
+**Trying it outside market hours.** Insert a few demo proposals into your local database:
+
+```bash
+cd backend
+uv run python scripts/seed_demo.py            # 3 demo proposals + 1 shadow signal
+uv run python scripts/seed_demo.py --drip 8   # one every 8 s, to watch the live feed update
+uv run python scripts/seed_demo.py --clear    # remove earlier demo proposals first
+```
+
+The script runs the real strategies on cached bars for 2026-05-15, so the charts and checks are real. The
+ML numbers are made up, and every demo proposal says "DEMO DATA" in its rationale and the UI. Charts need
+cached bars or Alpaca keys. If your bar cache is in another checkout, set `CACHE_DIR` for both `serve` and the
+seed script. Coming soon: `daytrader replay --date 2026-05-15`, which will replay a whole session through
+the real engine.
+
+Frontend tests: `cd frontend && npm test` (Vitest). Production build: `npm run build`.
+
 ## Layout
 
 ```
@@ -98,6 +135,7 @@ backend/daytrader/
   indicators.py      causal intraday indicators
   strategies/        rule strategies and the decision-trail model
   cli.py             `daytrader` command
-frontend/            React dashboard (Phase 4)
+backend/scripts/     dev helpers (seed_demo.py: demo proposals for the dashboard)
+frontend/            React dashboard: Vite + TypeScript, lightweight-charts
 docs/ARCHITECTURE.md design notes
 ```
