@@ -83,3 +83,17 @@ def run(
         )
     print_summary(s, console, title=f"{e.name}: {e.description}")
     console.print(f"[dim]{len(ds)} setups total, {time.time() - t0:.0f}s. Logged to docs/experiments.csv[/]")
+
+
+@app.command()
+def topk(
+    name: str = typer.Argument("baseline", help="Experiment whose dataset to use"),
+    ks: str = typer.Option("1,3,5", help="Comma-separated daily trade budgets"),
+    target: str = typer.Option("net_reg", help="Scorer target (see `daytrader train --help`)"),
+) -> None:
+    """Compare taking every setup vs. the top k per day (first-come, model-ranked, hindsight)."""
+    from .topk import print_topk, run_topk
+
+    rep, rows = run_topk(name, [int(x) for x in ks.split(",") if x.strip()], target=target,
+                         progress=lambda m: console.print(f"[dim]{m}[/]"))
+    print_topk(rep, rows, console)

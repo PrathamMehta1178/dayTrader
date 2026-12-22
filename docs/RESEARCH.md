@@ -107,3 +107,6 @@ is today's liquid names).
 | 2026-12-21 | baseline: ORB + VWAP, 25 mega-caps, 12 mo | 5,113 | -0.029 (±0.043), before costs | VWAP -0.03 vs random -0.47 | costs 0.06-0.14R/trade not yet included |
 | 2026-12-21 | baseline-megacap-y2026 (R0 harness, dev to 2026-09-30) | 3,946 | -0.143 [-0.194, -0.094] | -0.070 [-0.135, -0.009] | gross -0.013, cost 0.130; 0/10 months positive |
 | 2026-12-21 | **baseline** (109 symbols, 2024-01..2026-09) | 62,256 | **-0.140 [-0.159, -0.120]** | -0.021 [-0.042, -0.001] | gross -0.016, cost 0.124; orb -0.038 [-0.079, +0.003], vwap -0.152; 0/33 months positive |
+| 2026-12-21 | R4 net-R scorer (#50) | test period | top 10%: +0.017 [-0.063, +0.107] | selected - all +0.166 [+0.075, +0.258] | lift = ORB-over-VWAP choice; no within-strategy skill |
+| 2026-12-21 | R3 trend pullback (#51, 109 symbols) | 11,365 | -0.033 [-0.066, +0.003] | +0.017 [-0.019, +0.054] | gross ~+0.03, cost 0.065; corr with VWAP daily -0.34; gaps: no edge |
+| 2026-12-21 | top-k per day (portfolio, model test 2026-03-16..09-30) | 132-690 | best live rule: threshold + first 3/day +0.037 [-0.078, +0.159] | every setup -0.114 [-0.171, -0.055] | `research topk`; ranking within a day adds ~nothing (hindsight top-k no better); k=3 beats k=1 and k=5 by noise |
