@@ -71,8 +71,8 @@ Each phase is a [milestone](../../milestones); progress is tracked on the [proje
 - **Phase 1: Data & signals.** ✅ Historical data, indicators, two rule strategies, `daytrader scan` CLI.
 - **Phase 2: Backtest & ML.** ✅ Backtester, labels, features, walk-forward training, SHAP.
 - **Research: find an edge.** 🚧 Why nothing is profitable after costs, and what fixes it. Done: harness,
-  baseline, ML fixes (R4), trend/gap strategies (R3), longer horizon (R6: first lead, RSI(2) pullback),
-  top-k per day. Running: stops/exits (R1), entry filters (R2), ML setup discovery (R7).
+  baseline, ML fixes (R4), trend/gap strategies (R3), entry filters (R2), longer horizon (R6: first lead,
+  RSI(2) pullback), ML setup discovery (R7), top-k per day. Running: stops/exits (R1).
   See [docs/RESEARCH.md](docs/RESEARCH.md).
 - **Phase 3: Proposal engine.** ✅ Risk engine, proposal store, live engine (shadow mode), replay. 🔜 Ollama explainer.
 - **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API, React dashboard. 🔜 Approval re-validation, Alpaca paper orders.
