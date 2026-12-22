@@ -97,6 +97,13 @@ def train(
     test_frac: float = typer.Option(0.2, help="Fraction of most recent days held out as the test set"),
     save: bool = typer.Option(True, help="Save the production model to the registry"),
     backtest: bool = typer.Option(True, help="Also run a portfolio backtest of the test period"),
+    target: str = typer.Option(
+        "gross_cls",
+        help="gross_cls (legacy: P(target) -> p*RR-(1-p)), net_cls, net_reg (Huber on net R) "
+        "or net_cls_iso (P(net R>0) + isotonic -> expected net R). net_* exclude the research holdout.",
+    ),
+    regime: bool = typer.Option(True, help="net_* targets: include the regime features"),
+    augment: bool = typer.Option(False, help="net_* targets: compute regime features for an older dataset first"),
 ) -> None:
     """Walk-forward train the setup scorer, report out-of-sample results, save the model."""
     from .ml.dataset import load_dataset
@@ -104,6 +111,9 @@ def train(
     from .ml.train import walk_forward
 
     ds = load_dataset(dataset)
+    if target != "gross_cls":
+        _train_net(ds, dataset, target, test_frac, save, regime, augment)
+        return
     with console.status(f"Training on {len(ds)} setups..."):
         report, final = walk_forward(ds, test_frac=test_frac)
     console.print(f"DEV {report.dev_days[0]} .. {report.dev_days[1]}   TEST {report.test_days[0]} .. {report.test_days[1]}")
@@ -143,6 +153,39 @@ def train(
 
     if save:
         path = save_model(final, report.to_dict(), dataset)
+        console.print(f"Saved model to {path}")
+
+
+def _train_net(ds: pd.DataFrame, dataset: str, target: str, test_frac: float, save: bool, regime: bool, augment: bool) -> None:
+    from .ml import netr
+    from .ml.model import save_model
+    from .ml.regime import augment as add_regime
+    from .research.report import fmt_block
+
+    if augment:
+        with console.status("Computing regime features from cached bars..."):
+            ds = add_regime(netr.dev_only(ds))
+    v = netr.Variant(f"{target}{'' if regime else '-base'}", target=target,
+                     features=list(netr.FEATURES if regime else netr.BASE_FEATURES))
+    with console.status(f"Walk-forward training {v.name} on {len(ds)} setups (holdout excluded)..."):
+        rep = netr.run(ds, v, test_frac=test_frac)
+    console.print(f"DEV {rep.dev_days[0]} .. {rep.dev_days[1]}   TEST {rep.test_days[0]} .. {rep.test_days[1]}  (research holdout excluded)")
+    console.print(f"Walk-forward AUC (net R>0): [bold]{rep.oos_auc:.3f}[/]   Test AUC: [bold]{rep.test['auc']:.3f}[/]")
+    console.print(f"Threshold {rep.threshold:+.3f} (keep top {rep.keep_frac:.0%} of OOS scores; picked on walk-forward OOS only)")
+    t = Table(title="Held-out TEST period, net of costs", header_style="bold")
+    for c in ("group", "net R [95% CI]", "hit", "trades/day"):
+        t.add_column(c)
+    t.add_row("all setups", fmt_block(rep.test["all"]), f"{rep.test['all']['hit']:.1%}", f"{rep.test['trades_per_day_all']:.1f}")
+    t.add_row("model-selected", fmt_block(rep.test["selected"]), f"{rep.test['selected']['hit']:.1%}", f"{rep.test['trades_per_day_sel']:.1f}")
+    d = rep.test["sel_minus_all"]
+    t.add_row("selected - all", f"{d['avg']:+.3f}R [{d['ci_lo']:+.3f}, {d['ci_hi']:+.3f}]", "", "")
+    for s, b in rep.by_strategy.items():
+        t.add_row(f"{s}: all", fmt_block(b["all"]), f"{b['all']['hit']:.1%}", "")
+        t.add_row(f"{s}: selected", fmt_block(b["selected"]), f"{b['selected']['hit']:.1%}", "")
+    console.print(t)
+    if save:
+        final = netr.fit_final(ds, v)
+        path = save_model(final, rep.to_dict(), dataset, features=v.features, score_type=target, calibration=rep.iso)
         console.print(f"Saved model to {path}")
 
 
