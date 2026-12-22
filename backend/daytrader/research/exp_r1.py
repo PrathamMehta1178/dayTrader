@@ -126,3 +126,13 @@ register(Experiment(
     exit_policy=ExitPolicy(stale_bars=30, stale_min_r=0.5),
     **FAST_KW,
 ))
+
+# --- Confirmation on the full universe (registered after the fast-set results above were seen) ---
+register(Experiment(
+    "r1-adr-full",
+    "Confirm H2 (best fast-set variant: net -0.040R, edge -0.008R) on all 109 symbols, 3 draws. "
+    "Expect net about -0.04R with the CI excluding 0 (cost ~0.035R, gross ~0): the cost problem is "
+    "fixed in R terms but there is no gross edge to keep.",
+    strategies=adr_stops,
+    tags=["r1", "confirm"],
+))
