@@ -72,3 +72,13 @@ _fast_exp("r2-orb-spy", "H8: ORB only trades with SPY on the same side of its VW
 # H9: fade failed ORB breakouts.
 _fast_exp("r2-orb-fade", "H9: fade failed opening-range breakouts (first close back inside), target OR mid; expect net R > 0",
           lambda: [FailedBreakoutFade()])
+
+# C1-C2: full-universe confirmation (all 109 symbols, 3 baseline draws) of the two variants with the
+# best edge vs baseline on the fast subset. Registered after the fast runs; see the PR for why.
+register(Experiment("r2-full-vwap-trendday", "C1: H7 (VWAP + five trend-day filters) on the full universe, 3 draws. "
+                    "Expect: edge vs baseline > 0 only if H7's +0.025R was real; net R stays < 0 (gross ~0)",
+                    strategies=lambda: [FilteredStrategy(VWAPReversion(), _trend_filters())], start=START, tags=["r2"]))
+register(Experiment("r2-full-orb-spy", "C2: H8 (ORB + SPY alignment) on the full universe, 3 draws. "
+                    "Expect: ORB edge vs baseline > 0 with CI excluding 0; net R near 0",
+                    strategies=lambda: [FilteredStrategy(OpeningRangeBreakout(), [SpyTrendFilter(mode='align')])],
+                    start=START, tags=["r2"]))
