@@ -146,3 +146,43 @@ def test_per_strategy_breakdown():
     res = _run(frames, [Scripted("x", {("A", 10): _sig()}), Scripted("y", {("B", 20): _sig()})], config=_cfg())
     assert res.metrics["trades"] == 2
     assert res.metrics["by_strategy"]["x"]["trades"] == 1 and res.metrics["by_strategy"]["y"]["trades"] == 1
+
+
+def _four_symbol_day():
+    """Four symbols, flat prices; setups at bars 10, 20, 30, 40 with scores 1, 4, 2, 3."""
+    frames = {s: _flat() for s in "ABCD"}
+    strat = Scripted("s", {("A", 10): _sig(sc=1.0), ("B", 20): _sig(sc=4.0), ("C", 30): _sig(sc=2.0), ("D", 40): _sig(sc=3.0)})
+    scorer = lambda s: s.features["sc"]  # noqa: E731
+    return frames, strat, scorer
+
+
+def test_daily_budget_time_mode_takes_first_k():
+    frames, strat, scorer = _four_symbol_day()
+    res = _run(frames, [strat], scorer=scorer, min_score=-1e9, config=_cfg(max_trades_per_day=2, max_open_positions=4))
+    assert list(res.trades["symbol"]) == ["A", "B"]
+    assert res.skipped.get("daily_budget") == 2
+
+
+def test_daily_budget_hindsight_mode_takes_best_k_of_the_day():
+    frames, strat, scorer = _four_symbol_day()
+    cfg = _cfg(max_trades_per_day=2, max_open_positions=4, selection="hindsight")
+    res = _run(frames, [strat], scorer=scorer, min_score=-1e9, config=cfg)
+    assert sorted(res.trades["symbol"]) == ["B", "D"]  # scores 4 and 3
+    assert res.skipped.get("not_top_k") == 2
+
+
+def test_same_minute_setups_go_best_score_first():
+    frames = {s: _flat() for s in "AB"}
+    strat = Scripted("s", {("A", 10): _sig(sc=1.0), ("B", 10): _sig(sc=5.0)})
+    res = _run(frames, [strat], scorer=lambda s: s.features["sc"], min_score=-1e9,
+               config=_cfg(max_trades_per_day=1, max_open_positions=4))
+    assert list(res.trades["symbol"]) == ["B"]
+
+
+def test_budget_resets_each_day():
+    days = ["2026-12-01", "2026-12-02"]
+    frames = {s: pd.concat([_flat(d) for d in days]) for s in "AB"}
+    strat = Scripted("s", {("A", 10): _sig(), ("B", 20): _sig(), ("A", 400): _sig(), ("B", 410): _sig()})
+    res = _run(frames, [strat], start=date(2026, 12, 1), end=date(2026, 12, 2), config=_cfg(max_trades_per_day=1))
+    assert len(res.trades) == 2
+    assert res.trades["entry_time"].dt.date.nunique() == 2
