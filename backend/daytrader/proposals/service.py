@@ -4,6 +4,7 @@
     APPROVED  -> SUBMITTED | CANCELLED
     SUBMITTED -> FILLED | CANCELLED
     FILLED    -> CLOSED
+    SHADOW    (terminal from creation: recorded by the engine, never shown or approvable)
 
 Every transition is a conditional UPDATE (`WHERE status = <expected>`) plus an AuditEvent
 in the same transaction, so two concurrent approvals can never both succeed: the loser
@@ -40,6 +41,7 @@ TRANSITIONS: dict[ProposalStatus, frozenset[ProposalStatus]] = {
     S.EXPIRED: frozenset(),
     S.CLOSED: frozenset(),
     S.CANCELLED: frozenset(),
+    S.SHADOW: frozenset(),
 }
 TERMINAL = frozenset(s for s, nxt in TRANSITIONS.items() if not nxt)
 # statuses that mean "we already have an idea/exposure in this symbol"
@@ -157,13 +159,63 @@ def create_from_setup(
     now: datetime | None = None,
     actor: str = "engine",
     session: Session | None = None,
+    extra_trail: Mapping[str, Any] | None = None,
 ) -> Proposal:
     """Persist a setup that passed risk as a PROPOSED proposal with its full trail.
 
     `ml` is a dict (or object with to_dict()) from the scorer; `score` and
-    `model_version` keys are lifted into columns, the whole thing goes in the trail."""
+    `model_version` keys are lifted into columns, the whole thing goes in the trail.
+    `extra_trail` (e.g. the engine's gate outcomes) is merged into the trail."""
     if not risk_decision.approved or risk_decision.shares < 1:
         raise ValueError(f"risk decision did not approve {setup.symbol}: {risk_decision.block_reasons}")
+    return _insert(
+        setup, S.PROPOSED, int(risk_decision.shares), risk_decision, ml, ttl_minutes,
+        now=now, actor=actor, session=session, extra_trail=extra_trail, note=None,
+    )
+
+
+def create_shadow(
+    setup: Setup,
+    reason: str,
+    risk_decision: RiskDecision | None = None,
+    ml: Any = None,
+    *,
+    now: datetime | None = None,
+    actor: str = "engine",
+    session: Session | None = None,
+    extra_trail: Mapping[str, Any] | None = None,
+) -> Proposal:
+    """Record a signal in SHADOW status: logged for research with its full trail, never
+    shown to the trader as a trade, never approvable (SHADOW has no outgoing transitions).
+
+    `reason` names the first gate that failed (stored as trail["shadow_reason"] and as
+    the creation audit note). `shares` is what risk sizing would have given (0 if unknown);
+    expires_at equals created_at since there is nothing to decide."""
+    shares = 0
+    if risk_decision is not None:
+        shares = int(risk_decision.sizing.get("shares", risk_decision.shares) or 0)
+    extra = dict(extra_trail or {})
+    extra["shadow_reason"] = reason
+    return _insert(
+        setup, S.SHADOW, shares, risk_decision, ml, 0,
+        now=now, actor=actor, session=session, extra_trail=extra, note=reason,
+    )
+
+
+def _insert(
+    setup: Setup,
+    status: ProposalStatus,
+    shares: int,
+    risk_decision: RiskDecision | None,
+    ml: Any,
+    ttl_minutes: float,
+    *,
+    now: datetime | None,
+    actor: str,
+    session: Session | None,
+    extra_trail: Mapping[str, Any] | None,
+    note: str | None,
+) -> Proposal:
     now = now or utcnow()
     ml_d = _ml_dict(ml)
     sd = _jsonable(setup.to_dict())
@@ -171,9 +223,11 @@ def create_from_setup(
         "setup": {k: v for k, v in sd.items() if k not in ("checks", "features")},
         "checks": sd.get("checks", []),
         "features": sd.get("features", {}),
-        "risk": _jsonable(risk_decision.to_dict()),
+        "risk": _jsonable(risk_decision.to_dict()) if risk_decision is not None else None,
         "ml": ml_d,
     }
+    if extra_trail:
+        trail.update(_jsonable(dict(extra_trail)))
     with session_scope(session) as s:
         p = Proposal(
             symbol=setup.symbol.upper(),
@@ -183,8 +237,8 @@ def create_from_setup(
             entry=float(setup.entry),
             stop=float(setup.stop),
             target=float(setup.target),
-            shares=int(risk_decision.shares),
-            status=S.PROPOSED.value,
+            shares=shares,
+            status=status.value,
             ml_score=(float(ml_d["score"]) if ml_d and ml_d.get("score") is not None else None),
             model_version=(str(ml_d["model_version"]) if ml_d and ml_d.get("model_version") else None),
             trail=trail,
@@ -192,7 +246,7 @@ def create_from_setup(
         )
         s.add(p)
         s.flush()
-        s.add(AuditEvent(proposal=p, at=now, from_status=None, to_status=S.PROPOSED.value, actor=actor, note=None))
+        s.add(AuditEvent(proposal=p, at=now, from_status=None, to_status=status.value, actor=actor, note=note))
         s.flush()
     return p
 
@@ -253,6 +307,17 @@ def expire_stale(now: datetime | None = None, *, session: Session | None = None)
             except IllegalTransition:
                 pass  # approved/rejected concurrently
     return done
+
+
+def expire(
+    proposal_id: int, reason: str, *, actor: str = "engine", now: datetime | None = None, session: Session | None = None
+) -> Proposal:
+    """PROPOSED -> EXPIRED before its TTL, e.g. because price moved away from the plan."""
+    now = now or utcnow()
+    with session_scope(session) as s:
+        p = _load(s, proposal_id)
+        _transition(s, p, S.EXPIRED, actor, now, reason, decided_at=now)
+    return p
 
 
 def mark_submitted(
@@ -369,12 +434,20 @@ def list_pending(now: datetime | None = None, *, session: Session | None = None)
 
 
 def list_recent(
-    limit: int = 50, status: str | None = None, *, session: Session | None = None
+    limit: int = 50,
+    status: str | None = None,
+    *,
+    include_shadow: bool = False,
+    session: Session | None = None,
 ) -> list[Proposal]:
+    """Most recent first. SHADOW rows (research-only signals) are left out unless
+    `include_shadow` or status="SHADOW" is given."""
     with session_scope(session) as s:
         q = select(Proposal)
         if status is not None:
             q = q.where(Proposal.status == S(status).value)
+        elif not include_shadow:
+            q = q.where(Proposal.status != S.SHADOW.value)
         return list(s.scalars(q.order_by(Proposal.created_at.desc(), Proposal.id.desc()).limit(limit)).all())
 
 
@@ -384,3 +457,35 @@ def active_symbols(*, session: Session | None = None) -> list[str]:
     with session_scope(session) as s:
         q = select(Proposal.symbol).where(Proposal.status.in_([x.value for x in ACTIVE])).distinct()
         return sorted(s.scalars(q).all())
+
+
+def list_between(
+    start: datetime,
+    end: datetime,
+    *,
+    symbol: str | None = None,
+    strategy: str | None = None,
+    side: str | None = None,
+    include_shadow: bool = True,
+    session: Session | None = None,
+) -> list[Proposal]:
+    """Rows created in [start, end), oldest first, optionally filtered. The engine uses it
+    for one-signal-per-strategy/symbol/side/day dedupe and the daily budget."""
+    with session_scope(session) as s:
+        q = select(Proposal).where(Proposal.created_at >= start, Proposal.created_at < end)
+        if symbol is not None:
+            q = q.where(Proposal.symbol == symbol.upper())
+        if strategy is not None:
+            q = q.where(Proposal.strategy == strategy)
+        if side is not None:
+            q = q.where(Proposal.side == side)
+        if not include_shadow:
+            q = q.where(Proposal.status != S.SHADOW.value)
+        return list(s.scalars(q.order_by(Proposal.created_at, Proposal.id)).all())
+
+
+def list_pending_for(symbol: str, *, session: Session | None = None) -> list[Proposal]:
+    """PROPOSED rows for one symbol (for the price-moved-away check)."""
+    with session_scope(session) as s:
+        q = select(Proposal).where(Proposal.status == S.PROPOSED.value, Proposal.symbol == symbol.upper())
+        return list(s.scalars(q.order_by(Proposal.id)).all())

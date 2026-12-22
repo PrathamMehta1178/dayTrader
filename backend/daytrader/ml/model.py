@@ -58,15 +58,27 @@ def new_version() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def save_model(model: lgb.LGBMClassifier, report: dict, dataset_name: str, version: str | None = None) -> Path:
+def save_model(
+    model: lgb.LGBMModel,
+    report: dict,
+    dataset_name: str,
+    version: str | None = None,
+    features: list[str] | None = None,
+    score_type: str = "gross_cls",
+    calibration: dict | None = None,
+) -> Path:
+    """score_type: gross_cls (p*RR-(1-p)), net_cls (p), net_reg (predicted net R) or
+    net_cls_iso (p mapped to expected net R by `calibration` = {"x": [...], "y": [...]})."""
     version = version or new_version()
     d = MODEL_DIR / version
     d.mkdir(parents=True, exist_ok=True)
     model.booster_.save_model(str(d / "model.txt"))
     meta = {
         "version": version,
-        "features": FEATURES,
+        "features": features or FEATURES,
         "threshold": report["threshold"],
+        "score_type": score_type,
+        "calibration": calibration,
         "dataset": dataset_name,
         "created_at": datetime.now().isoformat(),
         "report": report,
@@ -94,6 +106,10 @@ class Scorer:
         self.features: list[str] = meta["features"]
         self.threshold: float = float(meta["threshold"])
         self.version: str = meta["version"]
+        self.score_type: str = meta.get("score_type", "gross_cls")
+        cal = meta.get("calibration") or {}
+        self.cal_x = np.asarray(cal.get("x", []), dtype=float)
+        self.cal_y = np.asarray(cal.get("y", []), dtype=float)
 
     @classmethod
     def load(cls, version: str | None = None) -> Scorer:
@@ -108,9 +124,18 @@ class Scorer:
         x = pd.DataFrame([[feats.get(k, np.nan) for k in self.features]], columns=self.features, dtype=float)
         contrib = self.booster.predict(x, pred_contrib=True)[0]
         raw = float(contrib.sum())
-        p = 1.0 / (1.0 + math.exp(-raw))
-        rr = feats.get("reward_risk", float("nan"))
-        er = p * rr - (1 - p)
+        if self.score_type == "net_reg":
+            # Regression output is already expected net R; there is no probability.
+            p, er = float("nan"), raw
+        else:
+            p = 1.0 / (1.0 + math.exp(-raw))
+            if self.score_type == "net_cls_iso" and len(self.cal_x):
+                er = float(np.interp(p, self.cal_x, self.cal_y))
+            elif self.score_type == "net_cls":
+                er = p
+            else:
+                rr = feats.get("reward_risk", float("nan"))
+                er = p * rr - (1 - p)
         order = np.argsort(-np.abs(contrib[:-1]))[:top_n]
         contributions = [
             Contribution(
