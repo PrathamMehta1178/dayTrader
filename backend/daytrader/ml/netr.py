@@ -224,13 +224,14 @@ def evaluate(net_r: np.ndarray, score: np.ndarray, sel: np.ndarray, days: np.nda
     }
 
 
-def pick_threshold(score: np.ndarray, net_r: np.ndarray, min_n: int) -> tuple[float, float, list[dict]]:
+def pick_threshold(score: np.ndarray, net_r: np.ndarray, min_n: int,
+                   keep_fracs: list[float] | None = None) -> tuple[float, float, list[dict]]:
     """Choose the score cut-off (from OOS score quantiles) that maximizes OOS mean net R,
     with at least `min_n` selected trades. Returns (threshold, keep_frac, table)."""
     ok = ~np.isnan(score)
     s, r = score[ok], net_r[ok]
     table, best = [], (-np.inf, -np.inf, 1.0)
-    for q in KEEP_FRACS:
+    for q in keep_fracs or KEEP_FRACS:
         t = float(np.quantile(s, 1 - q)) if q < 1 else -np.inf
         sel = s >= t
         n = int(sel.sum())
@@ -301,7 +302,7 @@ def stability(imp: pd.DataFrame, top: int = 10) -> dict:
 
 
 def run(ds: pd.DataFrame, v: Variant, test_frac: float = 0.2, n_folds: int = 4, embargo_days: int = 1,
-        min_frac: float = 0.1, min_n: int = 100) -> NetReport:
+        min_frac: float = 0.1, min_n: int = 100, keep_fracs: list[float] | None = None) -> NetReport:
     ds = dev_only(ds)
     days, dev_days, test_days, blocks = split_days(ds, test_frac, n_folds)
     net_r = ds["net_r"].to_numpy(dtype=float)
@@ -324,7 +325,7 @@ def run(ds: pd.DataFrame, v: Variant, test_frac: float = 0.2, n_folds: int = 4, 
     # 2. calibration + threshold from OOS only
     iso = fit_isotonic(oos_raw[has], net_r[has]) if v.target == "net_cls_iso" else None
     oos_score = raw_to_score(v, oos_raw, ds, iso)
-    threshold, keep, table = pick_threshold(oos_score[has], net_r[has], max(min_n, int(min_frac * has.sum())))
+    threshold, keep, table = pick_threshold(oos_score[has], net_r[has], max(min_n, int(min_frac * has.sum())), keep_fracs)
     oos_eval = evaluate(net_r[has], oos_score[has], oos_score[has] >= threshold, days[has])
     pos = (net_r[has] > 0).astype(int)
     oos_auc = float(roc_auc_score(pos, oos_raw[has])) if len(np.unique(pos)) > 1 else float("nan")
