@@ -75,13 +75,16 @@ class LiveBarFeed:
         frame = self._append(bar.symbol, ts, ohlcv)
         if frame is None:
             return
+        await self._notify(bar.symbol, frame)
+
+    async def _notify(self, symbol: str, frame: pd.DataFrame) -> None:
         for fn in self.listeners:
             try:
-                res = fn(bar.symbol, frame)
+                res = fn(symbol, frame)
                 if inspect.isawaitable(res):
                     await res
             except Exception:
-                log.exception("listener failed for %s", bar.symbol)
+                log.exception("listener failed for %s", symbol)
 
     def _make_stream(self):
         from alpaca.data.enums import DataFeed
