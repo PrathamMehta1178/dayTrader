@@ -40,6 +40,9 @@ class Experiment:
     symbols: list[str] | None = None  # None = research universe
     baseline_draws: int = 3
     tags: list[str] = field(default_factory=list)
+    # Optional custom dataset builder (e, workers, progress) -> DataFrame with the report's columns
+    # (timestamp, strategy, side, net_r, r_multiple, cost_r, ...). None = ml.dataset.build_dataset.
+    builder: Callable | None = None
 
 
 REGISTRY: dict[str, Experiment] = {}
@@ -86,6 +89,11 @@ def load_or_build(e: Experiment, workers: int = 1, rebuild: bool = False, progre
     path = dataset_path(e.name)
     if path.exists() and not rebuild:
         return pd.read_parquet(path)
+    if e.builder is not None:
+        ds = e.builder(e, workers=workers, progress=progress)
+        DATASET_DIR.mkdir(parents=True, exist_ok=True)
+        ds.to_parquet(path)
+        return ds
     ds = build_dataset(
         e.start,
         e.end,
