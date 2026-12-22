@@ -86,6 +86,24 @@ def table(reps: list[netr.NetReport]) -> str:
     return "\n".join(lines)
 
 
+def within_strategy(rep: netr.NetReport, top: float = 0.2) -> dict:
+    """Does the score add anything beyond picking the better strategy? Top `top` fraction by
+    score inside each strategy (fixed fraction, not tuned) vs that strategy's all, on TEST."""
+    tp, out = rep.test_predictions, {}
+    for s, g in tp.groupby("strategy"):
+        d, r, sc = netr.days_of(g), g["net_r"].to_numpy(), g["score"].to_numpy()
+        sel = sc >= np.quantile(sc, 1 - top)
+        out[s] = {"top": netr.block(r[sel], d[sel]), "all": netr.block(r, d), "diff": netr.diff_ci(r, sel, d)}
+    return out
+
+
+def strategy_only(rep: netr.NetReport) -> dict:
+    """Trivial rule on the same TEST rows: take only one strategy, no model."""
+    tp = rep.test_predictions
+    d, r = netr.days_of(tp), tp["net_r"].to_numpy()
+    return {s: netr.diff_ci(r, (tp["strategy"] == s).to_numpy(), d) for s in sorted(tp["strategy"].unique())}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("dataset")
@@ -112,6 +130,12 @@ def main() -> None:
             print(f"   rule E[net R] > 0 on test: {_f(z['selected'])}  ({z['trades_per_day_sel']:.1f}/day)")
         for s, b in r.by_strategy.items():
             print(f"   test {s}: all {_f(b['all'])}   selected {_f(b['selected'])}")
+        for s, w in within_strategy(r).items():
+            x = w["diff"]
+            print(f"   within {s}: top 20% by score {_f(w['top'])} vs all {w['all']['avg']:+.3f}  diff {x[0]:+.3f} [{x[1]:+.3f}, {x[2]:+.3f}]")
+    if reps:
+        for s, x in strategy_only(reps[0]).items():
+            print(f"\ntrivial rule (no model) '{s} only' on TEST: sel-all {x[0]:+.3f} [{x[1]:+.3f}, {x[2]:+.3f}]")
     if a.out:
         Path(a.out).write_text(json.dumps([r.to_dict() for r in reps], indent=1, default=lambda o: o.item() if isinstance(o, np.generic) else str(o)))
 

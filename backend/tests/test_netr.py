@@ -114,3 +114,14 @@ def test_scorer_round_trip_net(tmp_path, monkeypatch, target):
     d = res.to_dict()
     assert d["score"] == res.expected_r and d["model_version"] == "v2"
     assert res.passed == (res.expected_r >= rep.threshold)
+
+
+def test_within_strategy_and_strategy_only_diagnostics():
+    from daytrader.ml.compare import strategy_only, within_strategy
+
+    rep = netr.run(net_dataset(), netr.Variant("w", target="net_reg", seeds=(0,)))
+    w = within_strategy(rep)
+    assert set(w) == {"orb", "vwap_reversion"}
+    assert w["orb"]["top"]["avg"] > w["orb"]["all"]["avg"]  # rel_volume signal exists inside each strategy
+    so = strategy_only(rep)
+    assert set(so) == {"orb", "vwap_reversion"}
