@@ -12,7 +12,7 @@ reviews each proposal and approves or rejects it. Only approved trades are sent 
 > trading, live API keys are refused at startup, and a test fails if any code tries to create a
 > non-paper client. Nothing here is financial advice.
 >
-> **Status:** the engine, replay mode and API work end to end; the dashboard is in progress.
+> **Status:** the engine, replay mode, API and dashboard work end to end (paper orders are next).
 > **No strategy has shown a net edge after costs yet**, so the engine runs every strategy in
 > *shadow mode*: signals are logged for research and never shown as trades. See
 > [docs/RESEARCH.md](docs/RESEARCH.md).
@@ -58,7 +58,7 @@ Alpaca market data ──► rule strategies ──► edge gate ──► ML sc
 | Engine | Live engine with edge / model / risk / budget gates; shadow mode | ✅ |
 | Engine | Replay any past session through the live engine (`daytrader replay`) | ✅ |
 | API | FastAPI REST + websocket (`daytrader serve`) | ✅ |
-| UI | React dashboard: live feed, proposal detail with chart, approve/reject | 🚧 in progress |
+| UI | React dashboard: live feed, proposal detail with chart, approve/reject | ✅ |
 | Explain | Ollama-written rationale per proposal | 🔜 |
 | Alerts | Gmail email alerts with link to the dashboard | 🔜 |
 | Execution | Alpaca paper bracket orders, position sync, end-of-day flatten | 🔜 |
@@ -75,7 +75,7 @@ Each phase is a [milestone](../../milestones); progress is tracked on the [proje
   top-k per day. Running: stops/exits (R1), entry filters (R2), ML setup discovery (R7).
   See [docs/RESEARCH.md](docs/RESEARCH.md).
 - **Phase 3: Proposal engine.** ✅ Risk engine, proposal store, live engine (shadow mode), replay. 🔜 Ollama explainer.
-- **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API. 🚧 React dashboard. 🔜 Approval re-validation, Alpaca paper orders.
+- **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API, React dashboard. 🔜 Approval re-validation, Alpaca paper orders.
 - **Phase 5: Alerts.** Gmail email notifications.
 - **Phase 6: Operations.** Position monitoring, end-of-day flatten, performance stats, journaling.
 
@@ -104,6 +104,53 @@ uv run daytrader serve                                     # API on http://127.0
 uv run daytrader research list                             # research experiments
 ```
 
+## Run the dashboard
+
+Two terminals:
+
+```bash
+# 1. API (REST + websocket) on http://127.0.0.1:8000
+cd backend
+uv run daytrader serve
+
+# 2. Dashboard on http://localhost:5173 (proxies /api and /ws to the API)
+cd frontend
+npm install        # first time only
+npm run dev
+```
+
+The dashboard has a live proposal feed, a detail page for each proposal (chart, every check, ML score,
+sizing, rationale, audit trail), approve/reject with a confirm step, and a read-only view of the paper
+account. Every page shows the "Paper trading — fake money only" banner. Approving only changes the
+proposal's status for now; sending the order to Alpaca is #28.
+
+**Trying it outside market hours.** Insert a few demo proposals into your local database:
+
+```bash
+cd backend
+uv run python scripts/seed_demo.py            # 3 demo proposals + 1 shadow signal
+uv run python scripts/seed_demo.py --drip 8   # one every 8 s, to watch the live feed update
+uv run python scripts/seed_demo.py --clear    # remove earlier demo proposals first
+```
+
+The script runs the real strategies on cached bars for 2026-05-15, so the charts and checks are real. The
+ML numbers are made up, and every demo proposal says "DEMO DATA" in its rationale and the UI. Charts need
+cached bars or Alpaca keys. If your bar cache is in another checkout, set `CACHE_DIR` for both `serve` and the
+seed script.
+
+To watch the real engine instead, replay a past session into the replay database and point the API at it:
+
+```bash
+cd backend
+DATABASE_URL=sqlite:///replay.db uv run daytrader serve          # terminal 1
+uv run daytrader replay --date 2026-05-15 --symbols MSFT --speed 60   # terminal 2
+```
+
+While no strategy has a net edge, the engine runs in shadow mode, so replayed signals are `SHADOW`. Tick
+"Show shadow signals" in the feed to see them. They can be inspected but never approved.
+
+Frontend tests: `cd frontend && npm test` (Vitest). Production build: `npm run build`.
+
 ## Layout
 
 ```
@@ -121,6 +168,7 @@ backend/daytrader/
   research/          experiment harness and research tracks (R0-R7)
   broker.py          the only place a (paper-only) trading client is created
   cli.py             `daytrader` command
-frontend/            React dashboard (Phase 4)
+backend/scripts/     dev helpers (seed_demo.py: demo proposals for the dashboard)
+frontend/            React dashboard: Vite + TypeScript, lightweight-charts
 docs/ARCHITECTURE.md design notes
 ```
