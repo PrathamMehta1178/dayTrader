@@ -99,3 +99,10 @@ describe("DecisionPanel approve flow", () => {
     expect(screen.getByText(/never tradable/)).toBeInTheDocument();
   });
 });
+
+describe("DecisionPanel shadow reason", () => {
+  it("shows why the engine kept the signal in shadow mode", () => {
+    setup({ status: "SHADOW", actions: [], trail: { shadow_reason: "strategy_disabled: no demonstrated net edge" } });
+    expect(screen.getByText("strategy_disabled: no demonstrated net edge")).toBeInTheDocument();
+  });
+});

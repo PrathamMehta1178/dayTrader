@@ -110,3 +110,22 @@ is today's liquid names).
 | 2026-12-21 | R4 net-R scorer (#50) | test period | top 10%: +0.017 [-0.063, +0.107] | selected - all +0.166 [+0.075, +0.258] | lift = ORB-over-VWAP choice; no within-strategy skill |
 | 2026-12-21 | R3 trend pullback (#51, 109 symbols) | 11,365 | -0.033 [-0.066, +0.003] | +0.017 [-0.019, +0.054] | gross ~+0.03, cost 0.065; corr with VWAP daily -0.34; gaps: no edge |
 | 2026-12-21 | top-k per day (portfolio, model test 2026-03-16..09-30) | 132-690 | best live rule: threshold + first 3/day +0.037 [-0.078, +0.159] | every setup -0.114 [-0.171, -0.055] | `research topk`; ranking within a day adds ~nothing (hindsight top-k no better); k=3 beats k=1 and k=5 by noise |
+| 2026-12-21 | r6-orb-hold-close (R6 H1: ORB, no target, exit 3:55pm) | 6,750 | -0.040 [-0.092, +0.010] | +0.020 [-0.025, +0.065] | gross +0.025, cost 0.065 (259% of gross); 8/33 months; same as 2R-target ORB |
+| 2026-12-21 | r6-rsi2-long (R6 H2: daily RSI(2)<10 > SMA200, next open) | 2,307 | +0.057 [+0.018, +0.094] | +0.046 [+0.011, +0.082] | gross +0.073, cost 0.015 (21%); 24/33 months; 2025H1 -0.027; 3.4 days held |
+| 2026-12-21 | r6-rsi2-short (R6 H3: mirror short) | 1,236 | -0.047 [-0.088, -0.002] | -0.023 [-0.065, +0.015] | 12/33 months |
+| 2026-12-21 | r6-breakout-long (R6 H4: 20d closing high, 2ATR stop, 3ATR trail) | 1,714 | +0.272 [+0.134, +0.407] | -0.021 [-0.135, +0.091] | random entries earn +0.294: long drift / survivorship, no timing edge; 18/33 months |
+| 2026-12-21 | r6-breakout-short (R6 H5: mirror short) | 1,508 | -0.251 [-0.341, -0.153] | -0.032 [-0.110, +0.043] | 8/33 months |
+| 2026-12-21 | r6-rsi2moc-long (R6 H6: H2 decided 15:50, market-on-close entry) | 2,210 | **+0.072 [+0.031, +0.109]** | +0.041 [-0.002, +0.083] | gross +0.087, cost 0.016 (18%); 23/33 months; 2025H1 -0.025; best R6 result, below +0.10 |
+| 2026-12-21 | r6-rsi2moc2-long (R6 H7: MOC entry and MOC exit) | 2,220 | +0.060 [+0.026, +0.095] | +0.039 [+0.003, +0.074] | 25/33 months; 2025H1 -0.004 |
+
+### R6 summary (longer horizon vs costs, issue #52)
+- **Costs stop mattering on daily holds:** 0.014-0.020R per trade (5 bps/side flat, 7-21% of gross) vs
+  0.065R for ORB held to the close (the stop is still intraday-sized, so cost in R is unchanged).
+- **Holding ORB to the close does not help:** -0.040R, the same as the 2R-target ORB.
+- **RSI(2) pullback longs carry real information** (edge vs the random-day baseline about +0.04R with the CI
+  above 0 in 2 of 3 variants; positive in 23-25 of 33 months) but net is +0.06 to +0.07R, short of the
+  +0.10R bar, and 2025H1 is slightly negative in all variants. Market-on-close entry adds about +0.015R.
+- **Breakout longs make +0.27R only because everything long did:** random entry days earn the same.
+  Survivorship (today's liquid names) and the 2024-26 bull market inflate any long-hold result.
+- Verdict: no strategy meets the success criteria. RSI(2) long + MOC is the only candidate worth more
+  work; it was not tuned (one rule set, two execution variants). The holdout was not touched.

@@ -22,6 +22,11 @@ class ProposalStatus(StrEnum):
     FILLED = "FILLED"
     CLOSED = "CLOSED"
     CANCELLED = "CANCELLED"
+    # A signal the engine recorded for research but did not show to the trader: the
+    # strategy is not enabled for live use, or another gate (model, risk, daily budget)
+    # failed. Terminal from birth: never alerted, never approvable. The reason is in
+    # trail["shadow_reason"] (also exposed as to_dict()["shadow_reason"]).
+    SHADOW = "SHADOW"
 
 
 class UTCDateTime(TypeDecorator):
@@ -103,6 +108,7 @@ class Proposal(Base):
             "model_version": self.model_version,
             "rationale": self.rationale,
             "reject_reason": self.reject_reason,
+            "shadow_reason": (self.trail or {}).get("shadow_reason"),
             "trail": trail,
             "orders": [o.to_dict() for o in self.orders],
             "audit": [e.to_dict() for e in self.events],

@@ -80,6 +80,11 @@ export default function DecisionPanel({ proposal: p, onDecided, onRefresh }: Pro
         <h2 id="decide-h">Decision</h2>
         <Notice title="Shadow signal">
           Logged for research only. Shadow signals are never tradable and cannot be approved.
+          {typeof p.trail?.shadow_reason === "string" && (
+            <p className="small">
+              Why shadow: <span className="mono">{p.trail.shadow_reason}</span>
+            </p>
+          )}
         </Notice>
       </section>
     );

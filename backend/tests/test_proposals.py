@@ -166,6 +166,11 @@ def test_cancel_from_approved_and_submitted():
 
 
 def _drive_to(status):
+    if status == S.SHADOW:
+        s = make_setup()
+        p = P.create_shadow(s, "strategy_disabled", decision(s), now=T0)
+        assert P.get(p.id).status == S.SHADOW
+        return p.id
     p = new()
     path = {
         S.PROPOSED: [],
@@ -223,7 +228,7 @@ def test_transition_matrix(start, step):
 
 
 def test_terminal_states():
-    assert P.TERMINAL == {S.REJECTED, S.EXPIRED, S.CLOSED, S.CANCELLED}
+    assert P.TERMINAL == {S.REJECTED, S.EXPIRED, S.CLOSED, S.CANCELLED, S.SHADOW}
     assert P.can_transition("PROPOSED", "APPROVED")
     assert not P.can_transition("FILLED", "CANCELLED")
 
@@ -351,3 +356,60 @@ def test_default_database_url_points_at_backend():
     url = Settings(_env_file=None).database_url
     assert url.startswith("sqlite:///") and url.endswith("daytrader.db")
     assert BACKEND.as_posix() in url
+
+
+# ---------------------------------------------------------------- shadow
+
+
+def test_shadow_is_recorded_with_reason_and_is_terminal():
+    s = make_setup()
+    p = P.create_shadow(s, "strategy_disabled: no demonstrated edge", decision(s), now=T0,
+                        extra_trail={"gates": [{"name": "strategy", "passed": False}]})
+    got = P.get(p.id)
+    assert got.status == S.SHADOW
+    assert got.shares == 250  # what sizing would have given
+    assert got.trail["shadow_reason"].startswith("strategy_disabled")
+    assert got.trail["gates"][0]["name"] == "strategy"
+    assert got.to_dict()["shadow_reason"].startswith("strategy_disabled")
+    assert statuses(p.id) == [(None, "SHADOW")]
+    assert got.events[0].note.startswith("strategy_disabled")
+    for fn in (lambda: P.approve(p.id, "trader", now=T0), lambda: P.reject(p.id, "trader", "x", now=T0)):
+        with pytest.raises(IllegalTransition):
+            fn()
+    assert P.get(p.id).status == S.SHADOW
+
+
+def test_shadow_without_risk_decision():
+    p = P.create_shadow(make_setup(), "model_unavailable", None, now=T0)
+    assert P.get(p.id).shares == 0 and P.get(p.id).trail["risk"] is None
+
+
+def test_shadow_hidden_from_pending_active_recent_and_expiry():
+    s = make_setup("TSLA")
+    sh = P.create_shadow(s, "strategy_disabled", decision(s), now=T0)
+    a = new("AAPL", now=T0)
+    assert [p.id for p in P.list_pending()] == [a.id]
+    assert P.active_symbols() == ["AAPL"]
+    assert [p.id for p in P.list_recent()] == [a.id]
+    assert [p.id for p in P.list_recent(include_shadow=True)] == [a.id, sh.id]  # same time, newer id first
+    assert [p.id for p in P.list_recent(status="SHADOW")] == [sh.id]
+    assert P.expire_stale(T0 + timedelta(hours=1)) == [a.id]
+    assert P.get(sh.id).status == S.SHADOW
+
+
+def test_expire_single_and_list_between():
+    a = new("AAPL", now=T0)
+    b = new("MSFT", now=T0 + timedelta(minutes=1))
+    s = make_setup("NVDA")
+    c = P.create_shadow(s, "x", decision(s), now=T0 + timedelta(minutes=2))
+    P.expire(a.id, "price moved away", now=T0 + timedelta(minutes=1))
+    assert P.get(a.id).status == S.EXPIRED
+    assert statuses(a.id)[-1] == ("PROPOSED", "EXPIRED")
+    with pytest.raises(IllegalTransition):
+        P.expire(c.id, "x")
+    win = (T0, T0 + timedelta(minutes=10))
+    assert [p.id for p in P.list_between(*win)] == [a.id, b.id, c.id]
+    assert [p.id for p in P.list_between(*win, include_shadow=False)] == [a.id, b.id]
+    assert [p.id for p in P.list_between(*win, symbol="msft", strategy="orb", side="long")] == [b.id]
+    assert P.list_between(T0 + timedelta(minutes=3), T0 + timedelta(minutes=10)) == []
+    assert [p.id for p in P.list_pending_for("MSFT")] == [b.id]

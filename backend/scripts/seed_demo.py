@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 
 from daytrader import proposals as P
 from daytrader.proposals.db import init_db, session_scope
@@ -93,18 +93,17 @@ def insert(setup: Setup, ttl_minutes: float, shadow: bool = False) -> int:
         print(f"  {setup.symbol}: risk engine blocked the setup ({dec.block_reasons}); skipped")
         return 0
     with session_scope() as s:
-        p = P.create_from_setup(setup, dec, ml=demo_ml(setup), ttl_minutes=ttl_minutes, now=made_at, actor=ACTOR, session=s)
-        # demo only: keep it decidable for a while even though the setup is historical
-        p.expires_at = datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)
+        if shadow:  # what the engine writes for research-only signals (never approvable)
+            p = P.create_shadow(setup, "demo: shadow signal", dec, ml=demo_ml(setup), now=made_at, actor=ACTOR, session=s)
+        else:
+            p = P.create_from_setup(setup, dec, ml=demo_ml(setup), ttl_minutes=ttl_minutes, now=made_at, actor=ACTOR, session=s)
+            # demo only: keep it decidable for a while even though the setup is historical
+            p.expires_at = datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)
         p.rationale = (
             f"DEMO DATA (seed script, not the live engine). {setup.symbol} {setup.side} via {setup.strategy} "
             f"at {setup.timestamp:%H:%M} ET on {setup.timestamp:%Y-%m-%d}: entry {setup.entry:.2f}, stop {setup.stop:.2f}, "
             f"target {setup.target:.2f}. All strategy and risk checks passed; the ML numbers are made up."
         )
-        s.flush()
-        if shadow:  # what a parallel engine branch writes for research-only signals
-            s.execute(update(Proposal).where(Proposal.id == p.id).values(status="SHADOW"))
-            s.add(AuditEvent(proposal_id=p.id, at=datetime.now(timezone.utc), from_status="PROPOSED", to_status="SHADOW", actor=ACTOR, note="demo shadow signal"))
         s.flush()
         return p.id
 
