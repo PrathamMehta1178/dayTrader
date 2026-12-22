@@ -77,6 +77,9 @@ class RiskConfig:
     max_open_positions: int = 3
     no_entry_minutes_before_close: int = 15
     max_position_pct: float = 25.0
+    # When True, pending proposal symbols count toward max_open_positions (an idea the
+    # trader may approve is a position we may soon hold). The live engine turns this on.
+    count_pending_toward_max_positions: bool = False
 
     @classmethod
     def from_settings(cls, settings=None) -> RiskConfig:
@@ -163,13 +166,19 @@ def evaluate(
     )
 
     # --- open positions ---
-    n_open = len(account.open_positions)
+    if cfg.count_pending_toward_max_positions:
+        held = {s.upper() for s in account.open_positions} | {s.upper() for s in account.pending_proposal_symbols}
+        n_open = len(held)
+        what = "open positions + pending proposals"
+    else:
+        n_open = len(account.open_positions)
+        what = "open positions"
     cl.add(
         "max_open_positions",
         n_open < cfg.max_open_positions,
         n_open,
-        f"< {cfg.max_open_positions}",
-        "" if n_open < cfg.max_open_positions else "already at the maximum number of open positions",
+        f"< {cfg.max_open_positions}" + (" (incl. pending proposals)" if cfg.count_pending_toward_max_positions else ""),
+        "" if n_open < cfg.max_open_positions else f"already at the maximum number of {what}",
     )
 
     # --- one idea per symbol ---
