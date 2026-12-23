@@ -106,14 +106,20 @@ def create_app(
     poll_interval: float | None = 2.0,
     cors_origins: list[str] | None = None,
     clock: Callable[[], datetime] | None = None,
+    followup: bool | None = None,
 ) -> FastAPI:
     """Build the app.
 
     on_approved: hook called with the proposal id after a successful approval (runs
     after the response). Order execution (#28) plugs in here; default: nothing.
     poll_interval: seconds between DB polls for out-of-process changes; None disables.
+    followup: run explanations + email alerts (daytrader.followup) in this process.
+    Default: on for the real app (no injected session_factory) when EXPLAIN_ENABLED or
+    NOTIFY_ENABLED; off for tests.
     """
     settings = settings or get_settings()
+    if followup is None:
+        followup = session_factory is None and (settings.explain_enabled or settings.notify_enabled)
     session_factory = session_factory or _default_session_factory(settings)
     poller = DbPoller(session_factory)
 
@@ -132,9 +138,20 @@ def create_app(
                         log.exception("db poll failed")
 
             task = asyncio.create_task(loop())
+        fu = None
+        if followup:
+            from ..followup import Followup
+
+            try:
+                fu = await asyncio.to_thread(lambda: Followup.from_settings(settings, session_factory).start())
+            except Exception:  # alerts are optional: never stop the API from starting
+                log.exception("followup (explain/alerts) failed to start")
+        app.state.followup = fu
         try:
             yield
         finally:
+            if fu is not None:
+                await asyncio.to_thread(fu.stop)
             if task:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

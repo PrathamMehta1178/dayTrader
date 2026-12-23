@@ -70,6 +70,17 @@ export interface RiskTrail {
   sizing?: Record<string, unknown> & { steps?: string[] };
 }
 
+/** trail.explanation: who wrote the rationale (backend daytrader/explain). */
+export interface ExplanationMeta {
+  source?: "llm" | "template" | (string & {});
+  model?: string | null;
+  latency_ms?: number | null;
+  fallback_reason?: string | null;
+  unsupported_numbers?: string[];
+  attempts?: number;
+  generated_at?: string;
+}
+
 export interface Trail {
   setup?: Record<string, unknown>;
   checks?: Check[];
@@ -77,6 +88,7 @@ export interface Trail {
   risk?: RiskTrail;
   ml?: MLTrail | null;
   rationale?: string | null;
+  explanation?: ExplanationMeta | null;
   [extra: string]: unknown;
 }
 

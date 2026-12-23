@@ -59,15 +59,15 @@ Alpaca market data ──► rule strategies ──► edge gate ──► ML sc
 | Engine | Replay any past session through the live engine (`daytrader replay`) | ✅ |
 | API | FastAPI REST + websocket (`daytrader serve`) | ✅ |
 | UI | React dashboard: live feed, proposal detail with chart, approve/reject | ✅ |
-| Explain | Ollama-written rationale per proposal | 🔜 |
-| Alerts | Gmail email alerts with link to the dashboard | 🔜 |
+| Explain | Ollama-written rationale per proposal, number-checked against the trail, template fallback | ✅ |
+| Alerts | Gmail emails: new proposals, fills/closes/cancels/expiries, end-of-day summary (outbox until Gmail is set up) | ✅ |
 | Execution | Alpaca paper bracket orders, position sync, end-of-day flatten | 🔜 |
 
 ## Roadmap
 
 Each phase is a [milestone](../../milestones); progress is tracked on the [project board](https://github.com/users/PrathamMehta1178/projects/1).
 
-- **Phase 0: Foundation.** Repo, tooling, config, CI, setup docs. *(setup guide open until Ollama/Gmail are set up)*
+- **Phase 0: Foundation.** ✅ Repo, tooling, config, CI, [setup guide](docs/SETUP.md).
 - **Phase 1: Data & signals.** ✅ Historical data, indicators, two rule strategies, `daytrader scan` CLI.
 - **Phase 2: Backtest & ML.** ✅ Backtester, labels, features, walk-forward training, SHAP.
 - **Research: find an edge.** 🚧 Why nothing is profitable after costs, and what fixes it. Done: harness,
@@ -75,9 +75,9 @@ Each phase is a [milestone](../../milestones); progress is tracked on the [proje
   longer horizon (R6: the only lead, RSI(2) pullback), ML setup discovery (R7), top-k per day. No intraday
   edge found; next is the RSI(2) follow-up (#52).
   See [docs/RESEARCH.md](docs/RESEARCH.md).
-- **Phase 3: Proposal engine.** ✅ Risk engine, proposal store, live engine (shadow mode), replay. 🔜 Ollama explainer.
+- **Phase 3: Proposal engine.** ✅ Risk engine, proposal store, live engine (shadow mode), replay, Ollama explainer.
 - **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API, React dashboard. 🔜 Approval re-validation, Alpaca paper orders.
-- **Phase 5: Alerts.** Gmail email notifications.
+- **Phase 5: Alerts.** ✅ Gmail email notifications (needs a Gmail app password, see [docs/SETUP.md](docs/SETUP.md#4-gmail-alerts)).
 - **Phase 6: Operations.** Position monitoring, end-of-day flatten, performance stats, journaling.
 
 ## Everything is free
@@ -101,7 +101,8 @@ uv sync
 uv run pytest
 uv run daytrader scan --date 2026-12-18 --symbols AAPL,NVDA
 uv run daytrader replay --date 2026-05-15 --symbols MSFT   # run the live engine on a past day
-uv run daytrader serve                                     # API on http://127.0.0.1:8000
+uv run daytrader serve                                     # API + explanations + email alerts on http://127.0.0.1:8000
+uv run daytrader notify test                               # test email (written to backend/outbox/ until Gmail is set up)
 uv run daytrader research list                             # research experiments
 ```
 
@@ -165,6 +166,9 @@ backend/daytrader/
   proposals/         proposal store and state machine (SQLite)
   engine/            live engine and replay
   api/               FastAPI REST + websocket
+  explain/           Ollama explanations, grounded in the trail (template fallback)
+  notify/            email alerts: Gmail SMTP or backend/outbox/, end-of-day summary
+  followup.py        follows the audit log: queues explanations, sends alerts
   backtest.py        portfolio backtest
   research/          experiment harness and research tracks (R0-R7)
   broker.py          the only place a (paper-only) trading client is created
@@ -172,4 +176,5 @@ backend/daytrader/
 backend/scripts/     dev helpers (seed_demo.py: demo proposals for the dashboard)
 frontend/            React dashboard: Vite + TypeScript, lightweight-charts
 docs/ARCHITECTURE.md design notes
+docs/SETUP.md       setup guide: Alpaca, Ollama, Gmail app password
 ```

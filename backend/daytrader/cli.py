@@ -274,6 +274,7 @@ def replay(
     model: str = typer.Option("", help="Model version for the model gate ('none' disables it); default ENGINE_MODEL"),
     equity: float = typer.Option(100_000.0, help="Stub paper account equity"),
     budget: int | None = typer.Option(None, help="Override the daily proposal budget k"),
+    explain: bool = typer.Option(False, help="Afterwards, explain each proposal with Ollama (template if it is down)"),
 ) -> None:
     """Run the live engine on a past session (SIP bars, fake clock, stub $100k account).
     Never touches the broker. Point the API at --db to watch proposals arrive."""
@@ -302,6 +303,15 @@ def replay(
         start=_time.fromisoformat(start) if start else None,
     )
     _print_decisions(eng.decisions)
+    if explain:
+        from .explain import OllamaClient, explain_and_store
+
+        client = OllamaClient.from_settings()
+        ids = [d.proposal_id for d in sorted(eng.decisions, key=lambda d: d.status != "PROPOSED")]
+        for pid in ids:
+            e = explain_and_store(pid, client, force=True, publish=False)
+            if e is not None:
+                console.print(f"\n[bold]#{pid}[/] ({e.source}, {e.latency_ms or 0} ms)\n{e.text}")
 
 
 @app.command()
@@ -327,6 +337,106 @@ def engine(symbols: str = typer.Option("", help="Comma-separated; defaults to WA
         _print_decisions(eng.decisions)
 
 
+@app.command("explain")
+def explain_cmd(
+    proposal_id: int = typer.Argument(..., help="Proposal id"),
+    db: str = typer.Option("", help="Database URL (default DATABASE_URL); e.g. sqlite:///replay.db"),
+    template: bool = typer.Option(False, "--template", help="Skip Ollama; write the deterministic template"),
+    save: bool = typer.Option(True, help="Store the rationale (--no-save just prints it)"),
+) -> None:
+    """(Re)explain one proposal: Ollama restates its trail, numbers are checked against the
+    trail, and the template is used if Ollama is down or the answer is rejected."""
+    import logging
+
+    from . import proposals as P
+    from .explain import OllamaClient, explain, explain_and_store
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    P.init_db(db or None)
+    client = None if template else OllamaClient.from_settings()
+    if save:
+        e = explain_and_store(proposal_id, client, force=True)
+    else:
+        e = explain(P.get(proposal_id).to_dict(), client)
+    assert e is not None
+    console.print(f"[bold]Proposal {proposal_id}[/]: source={e.source} attempts={e.attempts} "
+                  f"latency={e.latency_ms} ms" + (f" fallback: {e.fallback_reason}" if e.fallback_reason else ""))
+    console.print(e.text, markup=False, highlight=False)
+
+
+notify_app = typer.Typer(help="Email alerts: test the setup, send a summary", no_args_is_help=True)
+app.add_typer(notify_app, name="notify")
+
+
+def _notifier(db: str):
+    from . import proposals as P
+    from .notify import Notifier
+
+    P.init_db(db or None)
+    return Notifier.from_settings()
+
+
+@notify_app.command("test")
+def notify_test(db: str = typer.Option("", help="Database URL for the notification log (default DATABASE_URL)")) -> None:
+    """Send a test email (or write it to backend/outbox/ when SMTP is not configured)."""
+    n = _notifier(db)
+    console.print(f"Transport: {n.mailer.transport}")
+    where = n.send_test()
+    if where == "failed":
+        console.print("[red]SMTP send failed[/]: check SMTP_USER / SMTP_APP_PASSWORD (a copy is in the outbox).")
+        raise typer.Exit(1)
+    console.print(f"Test email: {where}" + ("" if n.mailer.enabled else " (no SMTP credentials: written to the outbox)"))
+
+
+@notify_app.command("eod")
+def notify_eod(
+    day: str = typer.Option("", "--date", help="YYYY-MM-DD (default: today, ET)"),
+    db: str = typer.Option("", help="Database URL (default DATABASE_URL)"),
+) -> None:
+    """Send the end-of-day summary now (even if one was already sent for that day)."""
+    from datetime import datetime as _dt
+
+    from .explain.facts import NY
+
+    n = _notifier(db)
+    d = date.fromisoformat(day) if day else _dt.now(NY).date()
+    console.print(f"EOD {d}: {n.send_eod(d, force=True)}")
+
+
+@notify_app.command("proposal")
+def notify_proposal(
+    proposal_id: int = typer.Argument(..., help="Proposal id"),
+    db: str = typer.Option("", help="Database URL (default DATABASE_URL)"),
+) -> None:
+    """Send the new-proposal email for one proposal (preview; ignores de-duplication)."""
+    from . import proposals as P
+    from .notify.emails import proposal_email
+
+    n = _notifier(db)
+    console.print(n.deliver(proposal_email(P.get(proposal_id).to_dict(), n.dashboard_url), force=True))
+
+
+@app.command()
+def alerts(db: str = typer.Option("", help="Database URL (default DATABASE_URL)")) -> None:
+    """Run explanations + email alerts without the API. `serve` already runs them: use this
+    only when the API is not running, never both on the same database."""
+    import logging
+    import time as _t
+
+    from . import proposals as P
+    from .followup import Followup
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    P.init_db(db or None)
+    fu = Followup.from_settings().start()
+    console.print("Following proposals (Ctrl+C to stop)")
+    try:
+        while True:
+            _t.sleep(1)
+    except KeyboardInterrupt:
+        fu.stop()
+
+
 @app.command()
 def serve(
     host: str = typer.Option("127.0.0.1", help="Bind address (localhost only by default)"),
@@ -338,6 +448,10 @@ def serve(
 
     if host not in ("127.0.0.1", "localhost", "::1"):
         console.print("[yellow]Warning: binding beyond localhost; the API has no auth yet (#23).[/]")
+    import logging
+
+    # daytrader.* INFO logs (explanations, emails) next to uvicorn's own
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     uvicorn.run("daytrader.api.app:create_app", factory=True, host=host, port=port, reload=reload)
 
 
