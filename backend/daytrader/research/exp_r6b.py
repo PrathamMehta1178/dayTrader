@@ -67,6 +67,16 @@ CI excluding 0, >= 300 trades, 2/3 months, both half-years) is judged on the pre
 cell only (+0.072R in R6: fails). No grid cell is promoted to "the result". If T1-T5 say "real
 edge", the recommendation is a new pre-registered variant (e.g. market-hedged or index-only), not
 the holdout.
+
+RESULTS (2026-12-23, added after the runs; details in docs/RESEARCH.md "R6b summary")
+T1: main cell net +63 bps/trade, SPY over the same windows +40 bps (beta 1.24); beta-adjusted
+    excess +10.7 bps, week CI [-11.2, +31.9], = -0.000R. As predicted.
+T2: indices 2024-26 net +65 bps, +47 bps vs random days (CI above 0), but excess vs SPY ~0.
+T3: indices 2016-11..2023-12, rsi10: net +7 bps (gross +17, cost 10), +5.5 bps vs random days
+    [-22, +28]. Below the prediction; the dev-period index edge does not replicate.
+T4: weakest third at the start nets +7 bps with negative excess; the result sits in the period's
+    winners (S3). T5: all 9 cells net > 0, smooth; beta-adjusted excess CI includes 0 in all 9.
+Verdict by the rules above: DRIFT. No holdout look.
 """
 
 from __future__ import annotations
