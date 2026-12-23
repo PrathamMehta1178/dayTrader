@@ -146,6 +146,19 @@ uv run daytrader engine
 end-of-day summary are emailed. If you run the engine without the API, run `uv run daytrader alerts`
 instead to get explanations and emails; never run `serve` and `alerts` on the same database at once.
 
+Keep `serve` running through the close: it flattens dayTrader's paper positions before the bell and
+reconciles the database with the paper account. If it was down at 15:55 ET, start it before 16:00 and it
+flattens on its first check; after the close, the positions page shows "held overnight" and you get an
+alert, so close them yourself the next morning.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `EOD_FLATTEN_ENABLED` | true | Close dayTrader's positions before the close (bracket legs are `day` orders) |
+| `EOD_FLATTEN_MINUTES_BEFORE_CLOSE` | 5 | 15:55 ET; on a half day (13:00 close) 12:55 |
+| `EOD_APPROVAL_CUTOFF_MINUTES_BEFORE_CLOSE` | 10 | Approvals are refused (the proposal expires) from 15:50 ET |
+| `EOD_CHECK_SECONDS` | 15 | How often the flatten clock is checked |
+| `RECONCILE_SECONDS` | 60 | DB vs paper account check (also once at startup) |
+
 To try the whole flow outside market hours, replay a past day into a separate database:
 
 ```bash

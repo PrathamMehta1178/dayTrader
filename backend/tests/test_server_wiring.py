@@ -32,7 +32,8 @@ def test_server_app_turns_on_followup(monkeypatch, explain, notify, expected):
     monkeypatch.setattr(server, "AlpacaMarketStatus", Stub)
     monkeypatch.setattr(server, "Revalidator", Stub)
     monkeypatch.setattr(server, "HaltWatcher", Stub)
-    monkeypatch.setattr(server, "create_app", lambda *a, **k: seen.update(k) or "app")
+    app = SimpleNamespace(state=SimpleNamespace())
+    monkeypatch.setattr(server, "create_app", lambda *a, **k: seen.update(k) or app)
 
-    assert server.create_server_app() == "app"
+    assert server.create_server_app() is app
     assert seen["followup"] is expected

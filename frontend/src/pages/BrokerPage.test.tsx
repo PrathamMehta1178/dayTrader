@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../api/client";
-import type { PnlResponse } from "../api/types";
+import type { BrokerHealth, PnlResponse } from "../api/types";
 import BrokerPage from "./BrokerPage";
 
 vi.mock("../api/client", async (orig) => {
@@ -17,6 +17,7 @@ vi.mock("../api/client", async (orig) => {
       orders: vi.fn(),
       pnl: vi.fn(),
       closePosition: vi.fn(),
+      brokerHealth: vi.fn(),
     },
   };
 });
@@ -37,8 +38,16 @@ const pnl: PnlResponse = {
   broker_error: null,
 };
 
+const flatten: NonNullable<BrokerHealth["flatten"]> = {
+  enabled: true, state: "waiting", minutes_before_close: 5, cutoff_minutes_before_close: 10, market_open: true,
+  close_at: "2026-12-22T21:00:00+00:00", flatten_at: "2026-12-22T20:55:00+00:00", cutoff_at: "2026-12-22T20:50:00+00:00",
+  last_run_at: "2026-12-22T15:00:00+00:00", error: null, remaining: [], left_alone: [], actions: [], errors: [],
+};
+const healthy: BrokerHealth = { paper_only: true, monitoring: true, detail: null, ok: true, warnings: [], reconcile: null, flatten };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  m.brokerHealth.mockResolvedValue(healthy);
   m.account.mockResolvedValue({ equity: 100250, cash: 50000, buying_power: 200000, status: "ACTIVE", paper: true });
   m.positions.mockResolvedValue({
     items: [{ symbol: "AAPL", side: "long", qty: 10, avg_entry_price: 100, current_price: 96, market_value: 960, unrealized_pl: -40, unrealized_plpc: -0.04 }],
@@ -112,5 +121,44 @@ describe("BrokerPage", () => {
     expect(await screen.findByText("Paper broker not connected")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Positions" })).not.toBeInTheDocument();
     expect(await screen.findByText(/Broker figures unavailable/)).toBeInTheDocument();
+  });
+
+  it("shows the next flatten time and approval cutoff", async () => {
+    renderPage();
+    const card = await screen.findByRole("region", { name: "End-of-day flatten" });
+    expect(within(card).getByText("15:55:00 ET")).toBeInTheDocument();
+    expect(within(card).getByText("15:50:00 ET")).toBeInTheDocument();
+    expect(within(card).getByText("scheduled")).toBeInTheDocument();
+    expect(screen.queryByText(/Broker check/)).not.toBeInTheDocument();
+  });
+
+  it("shows reconciliation warnings as a banner, with left-alone items apart", async () => {
+    m.brokerHealth.mockResolvedValue({
+      ...healthy,
+      ok: false,
+      warnings: [
+        { code: "position_short_fall", severity: "warn", message: "#4 AAPL is FILLED (+10 shares) but the broker holds +0", symbol: "AAPL", proposal_id: 4 },
+        { code: "unknown_position", severity: "info", message: "MSFT: +20 shares at the broker that dayTrader did not open: left alone", symbol: "MSFT" },
+      ],
+    });
+    renderPage();
+    const banner = (await screen.findByText("Broker check: 1 issue")).closest(".notice") as HTMLElement;
+    expect(within(banner).getByRole("link", { name: "#4" })).toHaveAttribute("href", "/proposals/4");
+    expect(within(banner).queryByText(/MSFT/)).not.toBeInTheDocument();
+    expect(screen.getByText("Not opened by dayTrader (left alone)")).toBeInTheDocument();
+    expect(screen.getByText(/MSFT: \+20 shares/)).toBeInTheDocument();
+  });
+
+  it("warns when the flatten is switched off", async () => {
+    m.brokerHealth.mockResolvedValue({ ...healthy, flatten: { ...flatten, enabled: false, state: "disabled" } });
+    renderPage();
+    expect(await screen.findByText("End-of-day flatten is off")).toBeInTheDocument();
+  });
+
+  it("renders without the health endpoint", async () => {
+    m.brokerHealth.mockRejectedValue(new ApiError(404, "Not Found"));
+    renderPage();
+    expect(await screen.findByRole("region", { name: "Positions" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "End-of-day flatten" })).not.toBeInTheDocument();
   });
 });
