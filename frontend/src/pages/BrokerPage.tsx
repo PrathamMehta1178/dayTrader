@@ -1,11 +1,12 @@
 // Positions & orders (#29): the Alpaca *paper* account via the backend, P&L, and a
 // close-position action with a confirm step. Refreshes itself every REFRESH_MS.
+// Also: broker reconciliation warnings (#32) and the end-of-day flatten schedule (#33).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError, api } from "../api/client";
-import type { JournalTrade, PnlResponse } from "../api/types";
+import type { BrokerHealth, FlattenStatus, JournalTrade, PnlResponse } from "../api/types";
 import { Notice, SideTag } from "../components/bits";
-import { dateTimeET, humanize, money, num, price } from "../lib/format";
+import { dateTimeET, humanize, money, num, price, timeET } from "../lib/format";
 
 export const REFRESH_MS = 15_000;
 
@@ -204,6 +205,87 @@ function TradesTable({ trades, empty, closed }: { trades: JournalTrade[]; empty:
   );
 }
 
+const FLATTEN_STATE: Record<string, string> = {
+  waiting: "scheduled",
+  flattening: "flattening now",
+  flat: "done: dayTrader is flat",
+  closed: "market closed",
+  unknown: "market clock unavailable",
+  starting: "starting",
+  disabled: "DISABLED",
+};
+
+/** Reconciliation warnings as a banner; findings about things dayTrader does not own are info. */
+export function BrokerHealthBanner({ health }: { health: BrokerHealth }) {
+  if (!health.monitoring) return null;
+  const problems = health.warnings.filter((w) => w.severity !== "info");
+  const info = health.warnings.filter((w) => w.severity === "info");
+  return (
+    <>
+      {problems.length > 0 && (
+        <Notice kind={problems.some((w) => w.severity === "error") ? "error" : "warn"} title={`Broker check: ${problems.length} issue${problems.length > 1 ? "s" : ""}`}>
+          <ul>
+            {problems.map((w, i) => (
+              <li key={i}>
+                {w.proposal_id != null && <Link to={`/proposals/${w.proposal_id}`}>#{w.proposal_id}</Link>} {w.message}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+      {info.length > 0 && (
+        <Notice title="Not opened by dayTrader (left alone)">
+          <ul>
+            {info.map((w, i) => (
+              <li key={i}>{w.message}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+    </>
+  );
+}
+
+export function FlattenInfo({ f }: { f: FlattenStatus }) {
+  const when = f.market_open ? timeET : dateTimeET;
+  return (
+    <section className="card" aria-label="End-of-day flatten">
+      <h2>End-of-day flatten</h2>
+      {!f.enabled ? (
+        <Notice kind="warn" title="End-of-day flatten is off">
+          dayTrader positions are not closed before the close (EOD_FLATTEN_ENABLED=false). Bracket legs are day orders: anything open at the close is unprotected overnight.
+        </Notice>
+      ) : (
+        <dl className="kv kv-row">
+          <div>
+            <dt>Next flatten</dt>
+            <dd>{when(f.flatten_at)}</dd>
+          </div>
+          <div>
+            <dt>Approvals stop</dt>
+            <dd>{when(f.cutoff_at)}</dd>
+          </div>
+          <div>
+            <dt>Close</dt>
+            <dd>{when(f.close_at)}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>{FLATTEN_STATE[f.state] ?? f.state}</dd>
+          </div>
+        </dl>
+      )}
+      <p className="muted small">
+        {f.minutes_before_close} min before the close (Alpaca market clock, so half days move with it), dayTrader cancels its open orders and closes its positions at
+        market. Positions and orders it did not create are left alone.
+      </p>
+      {f.remaining.length > 0 && f.state === "flattening" && (
+        <p className="small">Still open: {f.remaining.map((r) => `#${r.proposal_id} ${r.symbol} (${r.status.toLowerCase()})`).join(", ")}</p>
+      )}
+    </section>
+  );
+}
+
 function CloseButton({ symbol, qty, onClosed }: { symbol: string; qty: unknown; onClosed: (msg: string) => void }) {
   const [mode, setMode] = useState<"idle" | "confirm" | "busy">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -264,12 +346,14 @@ export default function BrokerPage({ refreshMs = REFRESH_MS }: { refreshMs?: num
   const [positions, reloadPositions] = useLoad(() => api.positions(), []);
   const [orders, reloadOrders] = useLoad(() => api.orders(orderStatus), [orderStatus]);
   const [pnl, reloadPnl] = useLoad(() => api.pnl(), []);
+  const [health, reloadHealth] = useLoad(() => api.brokerHealth(), []);
   const refresh = useCallback(() => {
     reloadAccount();
     reloadPositions();
     reloadOrders();
     reloadPnl();
-  }, [reloadAccount, reloadPositions, reloadOrders, reloadPnl]);
+    reloadHealth();
+  }, [reloadAccount, reloadPositions, reloadOrders, reloadPnl, reloadHealth]);
 
   useEffect(() => {
     if (!refreshMs) return;
@@ -293,6 +377,7 @@ export default function BrokerPage({ refreshMs = REFRESH_MS }: { refreshMs?: num
         </div>
       </div>
       {flash && <Notice title={flash}>The order sync records the exit on the proposal once it fills.</Notice>}
+      {health.kind === "ok" && <BrokerHealthBanner health={health.data} />}
 
       {account.kind === "error" ? (
         <BrokerError status={account.status} message={account.message} />
@@ -351,6 +436,8 @@ export default function BrokerPage({ refreshMs = REFRESH_MS }: { refreshMs?: num
           </section>
         </>
       ) : null}
+
+      {health.kind === "ok" && health.data.flatten && <FlattenInfo f={health.data.flatten} />}
 
       {pnl.kind === "ok" && (
         <section className="card" aria-label="dayTrader trades">

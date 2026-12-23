@@ -324,3 +324,40 @@ export interface StatsResponse {
   method: string;
   wash_sale_note: string;
 }
+
+/** One reconciliation finding from GET /api/health/broker (#32). */
+export interface BrokerWarning {
+  code: string;
+  severity: "info" | "warn" | "error";
+  message: string;
+  symbol?: string | null;
+  proposal_id?: number | null;
+}
+
+/** End-of-day flatten schedule and progress (#33). Times are ISO (UTC). */
+export interface FlattenStatus {
+  enabled: boolean;
+  state: "disabled" | "starting" | "unknown" | "closed" | "waiting" | "flattening" | "flat" | string;
+  minutes_before_close: number;
+  cutoff_minutes_before_close: number;
+  market_open: boolean | null;
+  close_at: string | null;
+  flatten_at: string | null;
+  cutoff_at: string | null;
+  last_run_at: string | null;
+  error: string | null;
+  remaining: { proposal_id: number; symbol: string; status: string }[];
+  left_alone: { kind: string; symbol: string | null; detail: string }[];
+  actions: { at: string; proposal_id: number | null; symbol: string | null; action: string; detail: string }[];
+  errors: { at: string; proposal_id: number | null; symbol: string | null; message: string }[];
+}
+
+export interface BrokerHealth {
+  paper_only: boolean;
+  monitoring: boolean;
+  detail: string | null;
+  ok: boolean;
+  warnings: BrokerWarning[];
+  reconcile: { checked_at: string; ok: boolean; market_open: boolean | null; fixes: { proposal_id: number; symbol: string; fix: string }[] } | null;
+  flatten: FlattenStatus | null;
+}

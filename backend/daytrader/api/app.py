@@ -30,6 +30,7 @@ from .auth import Auth, AuthMiddleware, origin_of
 from .auth import router as auth_router
 from .routes_broker import router as broker_router
 from .routes_journal import router as journal_router
+from .routes_ops import router as ops_router
 from .routes_proposals import router as proposals_router
 from .schemas import Health
 
@@ -231,6 +232,7 @@ def create_app(
     app.include_router(proposals_router)
     app.include_router(broker_router)
     app.include_router(journal_router)
+    app.include_router(ops_router)
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:

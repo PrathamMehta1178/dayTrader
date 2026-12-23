@@ -21,6 +21,7 @@ instead of sending a second one, and Alpaca itself rejects a duplicate client_or
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .. import proposals as P
 from ..broker import LiveTradingRefused, assert_paper_client
-from ..proposals.models import Proposal
+from ..proposals.models import Order, Proposal
 
 log = logging.getLogger("daytrader.execution")
 
@@ -81,6 +82,40 @@ def px(x: float) -> float:
 
 def client_order_id(p: Proposal) -> str:
     return f"dt-{p.id}-{p.created_at:%Y%m%d%H%M%S}"
+
+
+EOD_SUFFIX = "-eod"
+COID_RE = re.compile(r"^dt-(\d+)-(\d{14})(-eod)?$")
+
+
+def eod_client_order_id(p: Proposal) -> str:
+    """The end-of-day flatten exit order (#33): one per proposal, so a retry finds it."""
+    return client_order_id(p) + EOD_SUFFIX
+
+
+def is_eod_order(o: Any) -> bool:
+    return str(getattr(o, "client_order_id", "") or "").endswith(EOD_SUFFIX)
+
+
+def owner_of(s: Session, o: Any) -> Proposal | None:
+    """The proposal that created broker order `o` (an entry, or a flatten exit), or None
+    if dayTrader did not create it. Matched by the full client_order_id (`dt-<id>-<created>`,
+    so a recreated database cannot claim an old order) or by the stored broker order id."""
+    m = COID_RE.match(str(getattr(o, "client_order_id", "") or ""))
+    if m:
+        p = s.get(Proposal, int(m.group(1)))
+        if p is not None and client_order_id(p) == f"dt-{m.group(1)}-{m.group(2)}":
+            return p
+    oid = str(getattr(o, "id", "") or "")
+    if oid:
+        row = s.scalars(select(Order).where(Order.broker_order_id == oid)).first()
+        if row is not None:
+            return row.proposal
+    return None
+
+
+def exit_reason(o: Any) -> str:
+    return "eod_flatten" if is_eod_order(o) else "manual"
 
 
 def _publish(p: Proposal) -> None:
@@ -297,7 +332,7 @@ class PaperExecutor:
             exit_order = self._manual_exit(client, p, bo, {str(leg.id) for leg in legs})
             if exit_order is not None:
                 P.close(
-                    p.id, _f(exit_order.filled_avg_price), "manual",
+                    p.id, _f(exit_order.filled_avg_price), exit_reason(exit_order),
                     closed_at=_dt(getattr(exit_order, "filled_at", None)) or self.clock(), session=s,
                 )  # fmt: skip
                 return 1
@@ -305,9 +340,13 @@ class PaperExecutor:
 
     def _manual_exit(self, client, p: Proposal, bo, leg_ids: set[str]):
         """The filled order that flattened the position after both legs were cancelled
-        (e.g. the dashboard's close button). None if there is none yet."""
+        (the end-of-day flatten, or e.g. the dashboard's close button). None if there is none yet."""
         from alpaca.trading.enums import QueryOrderStatus
         from alpaca.trading.requests import GetOrdersRequest
+
+        eod = self._find(client, eod_client_order_id(p))
+        if eod is not None and _status(eod) == "filled" and _f(getattr(eod, "filled_avg_price", None)) is not None:
+            return eod
 
         filled_at = p.order.filled_at if p.order else None
         req = GetOrdersRequest(status=QueryOrderStatus.CLOSED, symbols=[p.symbol], after=filled_at, limit=50)

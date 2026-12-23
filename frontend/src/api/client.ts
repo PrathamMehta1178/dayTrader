@@ -3,6 +3,7 @@
 import type {
   AuthStatus,
   BarsResponse,
+  BrokerHealth,
   ClosePositionResponse,
   Health,
   JournalList,
@@ -146,6 +147,8 @@ export const api = {
   orders: (status: "open" | "closed" | "all" = "all") =>
     request<ListResponse<Record<string, unknown>>>(`/api/orders?status=${status}`),
   pnl: () => request<PnlResponse>("/api/pnl"),
+  /** Reconciliation warnings and the end-of-day flatten schedule (never calls the broker). */
+  brokerHealth: () => request<BrokerHealth>("/api/health/broker"),
   /** Paper account only: cancels the symbol's open orders, then closes at market. */
   closePosition: (symbol: string) =>
     request<ClosePositionResponse>(`/api/positions/${encodeURIComponent(symbol)}/close`, { method: "POST" }),

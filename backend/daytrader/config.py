@@ -82,6 +82,14 @@ class Settings(BaseSettings):
     session_secret: str = ""
     session_hours: float = 12.0
 
+    # End-of-day flatten (#33) and broker reconciliation (#32). Times count back from the
+    # close on Alpaca's market clock, so half days (13:00 close) move with it.
+    eod_flatten_enabled: bool = True
+    eod_flatten_minutes_before_close: float = 5  # 15:55 ET (12:55 on a half day)
+    eod_approval_cutoff_minutes_before_close: float = 10  # 15:50 ET: approvals refused after this
+    eod_check_seconds: float = 15  # how often the flatten clock is checked
+    reconcile_seconds: float = 60  # DB vs Alpaca reconciliation (also once at startup)
+
     database_url: str = f"sqlite:///{(BACKEND / 'daytrader.db').as_posix()}"
 
     cache_dir: Path = BACKEND / "data_cache"

@@ -85,7 +85,8 @@ def test_every_api_route_needs_a_session(client, sf):
     paths = {p for _, p in routes}
     # the routes this PR must cover, plus whatever else exists (new routes are covered by default)
     assert {"/api/health", "/api/proposals/1/approve", "/api/proposals/1/reject", "/api/positions/AAPL/close",
-            "/api/journal", "/api/journal/stats", "/api/journal/1", "/api/journal/export.csv"} <= paths  # fmt: skip
+            "/api/journal", "/api/journal/stats", "/api/journal/1", "/api/journal/export.csv",
+            "/api/health/broker"} <= paths  # fmt: skip
     for method, path in routes:
         r = client.request(method, path, json={})
         assert r.status_code == 401, (method, path, r.status_code)

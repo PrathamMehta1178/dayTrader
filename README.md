@@ -149,6 +149,16 @@ keys and an open market. `EXECUTION_ENABLED=false` keeps the re-check but sends 
 come from a hand-maintained `backend/earnings_dates.csv` (`symbol,date` rows); symbols not in it show as
 "unknown" in the trail.
 
+**End of day and reconciliation.** Every strategy is intraday and the bracket legs are `day` orders, so
+`serve` flattens before the close: from 15:50 ET approvals are refused, and at 15:55 ET (5 and 10 minutes
+before the close on Alpaca's market clock, so half days move with it) it cancels dayTrader's open entries
+and bracket legs and closes its positions at market, recorded as `eod_flatten` with P&L. A server started
+later flattens right away if the market is still open; anything still open a minute before the close is
+emailed as an alert. Once at startup and every minute it also reconciles the database with the paper
+account: missed fills and closes are fixed through the normal transitions, anything ambiguous is a warning
+in the proposal's audit trail and on the positions page (`GET /api/health/broker`). Orders and positions
+dayTrader did not create are reported and never touched.
+
 **Trying it outside market hours.** Insert a few demo proposals into your local database:
 
 ```bash

@@ -6,6 +6,8 @@ current account (positions, daily loss, buying power) and the symbol checks of #
 
     price_available   a latest trade price was returned
     price_fresh       it is at most `max_price_age_seconds` old (else halt or no data)
+    approval_cutoff   at least `approval_cutoff_minutes` (default 10: 15:50 ET, 12:50 on a
+                      half day) before today's close (#33): the end-of-day flatten follows
     stop_not_hit      price has not traded through the stop
     target_not_hit    price has not reached the target (the move is gone)
     drift             |price - entry| / R <= max_drift_r
@@ -14,7 +16,7 @@ current account (positions, daily loss, buying power) and the symbol checks of #
     size              shares = min(proposed, risk re-check); a trader override must be
                       between 1 and the risk re-check's size
 
-Outcome: "expire" if the price checks show the plan is stale (the proposal is moved to
+Outcome: "expire" if the price checks or the cutoff show the plan is stale (the proposal is moved to
 EXPIRED: it cannot become valid again), "refuse" if anything else failed (the proposal stays
 PROPOSED; e.g. a position closes and frees a slot), "ok" otherwise.
 """
@@ -33,6 +35,7 @@ from ..strategies.base import Check, Setup
 
 NY = "America/New_York"
 PRICE_CHECKS = ("stop_not_hit", "target_not_hit", "drift")
+STALE_CHECKS = (*PRICE_CHECKS, "approval_cutoff")  # failing any of these expires the proposal
 
 PriceFn = Callable[[str], tuple[float | None, datetime | None]]
 AccountFn = Callable[[list[str]], AccountState]
@@ -103,6 +106,7 @@ class Revalidator:
         max_drift_r: float = 0.25,
         max_price_age_seconds: float = 300,
         entry_type: str = "limit",
+        approval_cutoff_minutes: float | None = 10,
     ) -> None:
         self.price = price
         self.account = account
@@ -113,6 +117,7 @@ class Revalidator:
         self.max_drift_r = max_drift_r
         self.max_price_age_seconds = max_price_age_seconds
         self.entry_type = entry_type
+        self.approval_cutoff_minutes = approval_cutoff_minutes
 
     @classmethod
     def from_settings(cls, settings=None, market_status=None) -> Revalidator:
@@ -135,6 +140,7 @@ class Revalidator:
             max_drift_r=s.approve_max_drift_r,
             max_price_age_seconds=s.halt_stale_seconds,
             entry_type=s.execution_entry_type,
+            approval_cutoff_minutes=s.eod_approval_cutoff_minutes_before_close,
         )
 
     def __call__(
@@ -151,6 +157,26 @@ class Revalidator:
         long = p.side == "long"
         risk_ps = abs(p.entry - p.stop)
 
+        mtc: float | None = None
+        mtc_error: str | None = None
+        try:
+            mtc = self.minutes_to_close(now)
+        except Exception as e:
+            mtc_error = f"market calendar failed: {type(e).__name__}: {e}"
+            errors.append(mtc_error)
+        if self.approval_cutoff_minutes is not None:
+            cutoff = self.approval_cutoff_minutes
+            if mtc_error is not None:
+                checks.append(Check("approval_cutoff_known", False, None, f">= {cutoff:g} min before the close", mtc_error))
+            else:
+                ok_cut = mtc is not None and mtc >= cutoff
+                checks.append(Check(
+                    "approval_cutoff", ok_cut, None if mtc is None else round(mtc, 1),
+                    f">= {cutoff:g} min before the close",
+                    "" if ok_cut else "market is closed" if mtc is None
+                    else f"{mtc:.1f} min to the close: no new entries this late (end-of-day flatten follows)",
+                ))  # fmt: skip
+
         price, price_at = None, None
         try:
             price, price_at = self.price(p.symbol)
@@ -161,7 +187,8 @@ class Revalidator:
             "" if price is not None else (errors[-1] if errors else "no latest trade returned"),
         ))  # fmt: skip
         if price is None:
-            return Revalidation("refuse", checks, None, None, 0, now, None, errors)
+            stale = any(not c.passed and c.name in STALE_CHECKS for c in checks)
+            return Revalidation("expire" if stale else "refuse", checks, None, None, 0, now, None, errors)
 
         age = (now - price_at).total_seconds() if price_at is not None else None
         fresh = age is not None and age <= self.max_price_age_seconds
@@ -199,7 +226,9 @@ class Revalidator:
                 p.symbol, p.strategy, p.side, pd.Timestamp(now).tz_convert(NY), float(entry), float(p.stop),
                 float(p.target),
             )  # fmt: skip
-            dec = evaluate(setup, acct, now, self.minutes_to_close(now), self.risk_config)
+            if mtc_error is not None:
+                raise RuntimeError(mtc_error)
+            dec = evaluate(setup, acct, now, mtc, self.risk_config)
             risk_d = dec.to_dict()
             risk_shares = int(dec.sizing.get("shares", 0) or 0) if dec.approved else 0
             checks.append(Check(
@@ -226,6 +255,6 @@ class Revalidator:
             ))  # fmt: skip
 
         failed = {c.name for c in checks if not c.passed}
-        outcome = "expire" if failed & set(PRICE_CHECKS) else "refuse" if failed else "ok"
+        outcome = "expire" if failed & set(STALE_CHECKS) else "refuse" if failed else "ok"
         return Revalidation(outcome, checks, price, price_at, shares if outcome == "ok" else 0, now, risk_d, errors)
 
