@@ -26,6 +26,7 @@ from __future__ import annotations
 import zlib
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -48,6 +49,7 @@ class DailyFill:
     exit_price: float
     outcome: str  # stop | rule | time | end
     days_held: int  # sessions from entry day to exit day, inclusive of neither open nor close subtlety
+    exit_kind: str = ""  # where the exit filled: "open" | "close" | "stop" (intraday touch at the stop)
 
 
 def simulate_daily(
@@ -75,20 +77,48 @@ def simulate_daily(
     e = i + 1
     for j in range(e, n):
         if j > e and ((long and o[j] <= stop) or (not long and o[j] >= stop)):
-            return DailyFill(e, fill, j, adverse_exit(o[j]), "stop", j - e)
+            return DailyFill(e, fill, j, adverse_exit(o[j]), "stop", j - e, "open")
         if (long and lo[j] <= stop) or (not long and h[j] >= stop):
-            return DailyFill(e, fill, j, adverse_exit(stop), "stop", j - e)
+            return DailyFill(e, fill, j, adverse_exit(stop), "stop", j - e, "stop")
         held = j - e + 1  # closes held, the entry day counts
         outcome = "rule" if strat.exit_at_close(df, j, e, side) else "time" if held >= strat.max_hold_days else None
         if outcome:
             if j + 1 < n:
-                return DailyFill(e, fill, j + 1, adverse_exit(o[j + 1]), outcome, j + 1 - e)
-            return DailyFill(e, fill, j, adverse_exit(c[j]), "end", j - e)
-    return DailyFill(e, fill, n - 1, adverse_exit(c[n - 1]), "end", n - 1 - e)
+                return DailyFill(e, fill, j + 1, adverse_exit(o[j + 1]), outcome, j + 1 - e, "open")
+            return DailyFill(e, fill, j, adverse_exit(c[j]), "end", j - e, "close")
+    return DailyFill(e, fill, n - 1, adverse_exit(c[n - 1]), "end", n - 1 - e, "close")
 
 
 def _pnl(side: Side, f: DailyFill) -> float:
     return (f.exit_price - f.entry_price) * (1.0 if side == "long" else -1.0)
+
+
+def _bps(side: Side, f: DailyFill) -> float:
+    """Return on position value (entry price), in basis points."""
+    return _pnl(side, f) / f.entry_price * 1e4
+
+
+def _trade_fields(side: Side, net: DailyFill, gross: DailyFill | str, risk: float, df: pd.DataFrame, entry_kind: str) -> dict:
+    g = _pnl(side, gross) / risk if not isinstance(gross, str) else np.nan
+    g_bps = _bps(side, gross) if not isinstance(gross, str) else np.nan
+    n_r, n_bps = _pnl(side, net) / risk, _bps(side, net)
+    return {
+        "entry": net.entry_price,
+        "entry_day": df.index[net.entry_i],
+        "entry_kind": entry_kind,  # "open" (next-open entry) | "close" (market-on-close entry)
+        "exit_day": df.index[net.exit_i],
+        "exit_kind": net.exit_kind,
+        "exit_price": net.exit_price,
+        "days_held": net.days_held,
+        "net_r": n_r,
+        "net_outcome": net.outcome,
+        "skip_reason": None,
+        "r_multiple": g,
+        "cost_r": g - n_r,
+        "gross_bps": g_bps,
+        "net_bps": n_bps,
+        "cost_bps": g_bps - n_bps,
+    }
 
 
 def random_daily_baseline(
@@ -101,21 +131,27 @@ def random_daily_baseline(
     rng: np.random.Generator,
     draws: int = 3,
     window: int = BASELINE_WINDOW,
-) -> float:
-    """Mean net R of random entries on signal days drawn from [i, i+window] (never before i)."""
+    with_bps: bool = False,
+) -> float | tuple[float, float]:
+    """Mean net R of random entries on signal days drawn from [i, i+window] (never before i).
+    With `with_bps`, returns (mean net R, mean net bps of position value)."""
     hi = min(i + window, len(df) - 2)
     if hi < i:
-        return float("nan")
+        return (float("nan"), float("nan")) if with_bps else float("nan")
     closes = df["close"].to_numpy(dtype=float)
     sign = 1.0 if side == "long" else -1.0
-    out = []
+    out, out_bps = [], []
     for r in rng.integers(i, hi + 1, size=draws):
         risk = risk_frac * closes[r]
         f = simulate_daily(side, int(r), closes[r] - sign * risk, df, strat, slippage_bps)
         if isinstance(f, str):
             continue
         out.append(_pnl(side, f) / risk)
-    return float(np.mean(out)) if out else float("nan")
+        out_bps.append(_bps(side, f))
+    r_mean = float(np.mean(out)) if out else float("nan")
+    if with_bps:
+        return r_mean, (float(np.mean(out_bps)) if out_bps else float("nan"))
+    return r_mean
 
 
 def daily_rows(
@@ -163,32 +199,32 @@ def daily_rows(
         if isinstance(net, str):
             row |= {"net_r": np.nan, "net_outcome": None, "skip_reason": net, "r_multiple": np.nan, "cost_r": np.nan}
         else:
-            g = _pnl(side, gross) / risk if not isinstance(gross, str) else np.nan
-            n_r = _pnl(side, net) / risk
-            row |= {
-                "entry": net.entry_price,
-                "entry_day": df.index[net.entry_i],
-                "exit_day": df.index[net.exit_i],
-                "days_held": net.days_held,
-                "net_r": n_r,
-                "net_outcome": net.outcome,
-                "skip_reason": None,
-                "r_multiple": g,
-                "cost_r": g - n_r,
-            }
+            row |= _trade_fields(side, net, gross, risk, df, "open")
             next_free = net.exit_i  # may re-signal at the close of the exit day
         if baseline_draws:
-            row["baseline_net_r"] = random_daily_baseline(
-                side, i, risk / closes[i], df, strat, bps, rng, draws=baseline_draws
+            row["baseline_net_r"], row["baseline_net_bps"] = random_daily_baseline(
+                side, i, risk / closes[i], df, strat, bps, rng, draws=baseline_draws, with_bps=True
             )
         rows.append(row)
     return rows
 
 
+@lru_cache(maxsize=1024)
 def load_daily_frame(symbol: str, start: date, end: date) -> pd.DataFrame:
+    """Prepared daily frame (warm-up before `start`, nothing after `end`). Cached per process so a
+    batch of experiments loads each symbol once; callers must not modify the returned frame."""
     from ..data.daily import get_daily_bars
 
     df = get_daily_bars(symbol, start - timedelta(days=WARMUP_CALENDAR_DAYS), end)
+    return prepare_daily(df) if len(df) else df
+
+
+@lru_cache(maxsize=1024)
+def load_archive_frame(symbol: str, start: date, end: date) -> pd.DataFrame:
+    """Like load_daily_frame, from the pre-dev archive (2016 .. ARCHIVE_END; see data.daily)."""
+    from ..data.daily import get_daily_bars_archive
+
+    df = get_daily_bars_archive(symbol, start - timedelta(days=WARMUP_CALENDAR_DAYS), end)
     return prepare_daily(df) if len(df) else df
 
 
@@ -200,12 +236,14 @@ def build_daily_dataset(
     cost: CostModel = DAILY_COST,
     baseline_draws: int = 3,
     progress=None,
+    loader=None,
 ) -> pd.DataFrame:
+    loader = loader or load_daily_frame
     rows: list[dict] = []
     for sym in symbols:
         if progress:
             progress(sym)
-        df = load_daily_frame(sym, start, end)
+        df = loader(sym, start, end)
         if df.empty:
             continue
         for strat in strategies:
@@ -216,14 +254,16 @@ def build_daily_dataset(
     return out
 
 
-def daily_builder(strategies):
-    """Experiment.builder for daily strategies (the experiment's cost/dates/symbols are used)."""
+def daily_builder(strategies, loader=None):
+    """Experiment.builder for daily strategies (the experiment's cost/dates/symbols are used).
+    `loader(symbol, start, end)` -> prepared frame; default load_daily_frame (load_archive_frame for
+    the pre-dev archive)."""
 
     def build(e, workers: int = 1, progress=None) -> pd.DataFrame:
         from .universe import load_universe
 
         return build_daily_dataset(
-            e.start, e.end, e.symbols or load_universe(), strategies(), e.cost, e.baseline_draws, progress
+            e.start, e.end, e.symbols or load_universe(), strategies(), e.cost, e.baseline_draws, progress, loader
         )
 
     return build
@@ -238,6 +278,7 @@ def daily_builder(strategies):
 PROXY_MINUTES_BEFORE_CLOSE = 10
 
 
+@lru_cache(maxsize=1024)
 def close_proxy(symbol: str, start: date, end: date) -> pd.Series:
     """Per session: close of the 1-min bar that ends PROXY_MINUTES_BEFORE_CLOSE before the close."""
     from ..data.calendar import session_closes
@@ -275,21 +316,21 @@ def simulate_daily_moc(side: Side, i: int, stop: float, df: pd.DataFrame, strat,
         return "no_next_bar"
     for j in range(i + 1, n):
         if (long and o[j] <= stop) or (not long and o[j] >= stop):
-            return DailyFill(i, fill, j, adverse_exit(o[j]), "stop", j - i)
+            return DailyFill(i, fill, j, adverse_exit(o[j]), "stop", j - i, "open")
         if (long and lo[j] <= stop) or (not long and h[j] >= stop):
-            return DailyFill(i, fill, j, adverse_exit(stop), "stop", j - i)
+            return DailyFill(i, fill, j, adverse_exit(stop), "stop", j - i, "stop")
         held = j - i
         if strat.moc_exit:
             outcome = "rule" if strat.exit_at_proxy(df, j, side) else "time" if held >= strat.max_hold_days else None
             if outcome:
-                return DailyFill(i, fill, j, adverse_exit(c[j]), outcome, j - i)
+                return DailyFill(i, fill, j, adverse_exit(c[j]), outcome, j - i, "close")
         else:
             outcome = "rule" if strat.exit_at_close(df, j, i, side) else "time" if held >= strat.max_hold_days else None
             if outcome:
                 if j + 1 < n:
-                    return DailyFill(i, fill, j + 1, adverse_exit(o[j + 1]), outcome, j + 1 - i)
-                return DailyFill(i, fill, j, adverse_exit(c[j]), "end", j - i)
-    return DailyFill(i, fill, n - 1, adverse_exit(c[n - 1]), "end", n - 1 - i)
+                    return DailyFill(i, fill, j + 1, adverse_exit(o[j + 1]), outcome, j + 1 - i, "open")
+                return DailyFill(i, fill, j, adverse_exit(c[j]), "end", j - i, "close")
+    return DailyFill(i, fill, n - 1, adverse_exit(c[n - 1]), "end", n - 1 - i, "close")
 
 
 def moc_rows(
@@ -326,17 +367,11 @@ def moc_rows(
         if isinstance(net, str):
             row |= {"net_r": np.nan, "net_outcome": None, "skip_reason": net, "r_multiple": np.nan, "cost_r": np.nan}
         else:
-            g = _pnl(side, gross) / risk if not isinstance(gross, str) else np.nan
-            n_r = _pnl(side, net) / risk
-            row |= {
-                "entry": net.entry_price, "entry_day": df.index[net.entry_i], "exit_day": df.index[net.exit_i],
-                "days_held": net.days_held, "net_r": n_r, "net_outcome": net.outcome, "skip_reason": None,
-                "r_multiple": g, "cost_r": g - n_r,
-            }
+            row |= _trade_fields(side, net, gross, risk, df, "close")
             last_exit = net.exit_i
         if baseline_draws:
             hi = min(i + BASELINE_WINDOW, len(df) - 2)
-            out = []
+            out, out_bps = [], []
             for r in (rng.integers(i, hi + 1, size=baseline_draws) if hi >= i else []):
                 if not np.isfinite(proxy[r]):
                     continue
@@ -344,26 +379,35 @@ def moc_rows(
                 f = simulate_daily_moc(side, int(r), proxy[r] - sign * rk, df, strat, bps)
                 if not isinstance(f, str):
                     out.append(_pnl(side, f) / rk)
+                    out_bps.append(_bps(side, f))
             row["baseline_net_r"] = float(np.mean(out)) if out else np.nan
+            row["baseline_net_bps"] = float(np.mean(out_bps)) if out_bps else np.nan
         rows.append(row)
     return rows
+
+
+@lru_cache(maxsize=1024)
+def load_moc_frame(symbol: str, start: date, end: date) -> pd.DataFrame:
+    """load_daily_frame plus the 15:50 proxy-close indicators (cached per process)."""
+    from ..strategies.daily_swing import add_close_proxy
+
+    df = load_daily_frame(symbol, start, end)
+    return add_close_proxy(df, close_proxy(symbol, start, end)) if not df.empty else df
 
 
 def moc_builder(strategies):
     """Experiment.builder for MOC daily strategies."""
 
     def build(e, workers: int = 1, progress=None) -> pd.DataFrame:
-        from ..strategies.daily_swing import add_close_proxy
         from .universe import load_universe
 
         rows: list[dict] = []
         for sym in e.symbols or load_universe():
             if progress:
                 progress(sym)
-            df = load_daily_frame(sym, e.start, e.end)
+            df = load_moc_frame(sym, e.start, e.end)
             if df.empty:
                 continue
-            df = add_close_proxy(df, close_proxy(sym, e.start, e.end))
             for strat in strategies():
                 rows.extend(moc_rows(sym, df, e.start, e.end, strat, e.cost, e.baseline_draws, seed=zlib.crc32(sym.encode())))
         out = pd.DataFrame(rows)
