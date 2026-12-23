@@ -18,9 +18,29 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:7b"
 
+    # Explanations (#18): plain-English rationale per proposal, written off the hot path.
+    explain_enabled: bool = True
+    explain_timeout_s: float = 120.0  # per Ollama call; CPU-only 7B writes ~4 tokens/s, the first call also loads the model
+
     smtp_user: str = ""
     smtp_app_password: str = ""
-    alert_to: str = ""
+    alert_to: str = ""  # default: SMTP_USER
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+
+    # Email alerts (#30, #31). Without SMTP credentials every email is written to
+    # outbox_dir as .eml + .html instead of being sent.
+    notify_enabled: bool = True
+    notify_events: str = "PROPOSED,FILLED,CLOSED,CANCELLED,EXPIRED"  # statuses that send an email
+    notify_shadow: bool = False  # also email SHADOW signals (noisy: shadow mode is the norm)
+    notify_rate_limit: int = 8  # emails per window; the overflow goes out as one digest
+    notify_rate_window_s: int = 600
+    notify_eod_time: str = "16:10"  # ET; end-of-day summary, weekdays with activity
+    # how long a new-proposal email waits for the LLM explanation before going out with the
+    # template. 0 = right away: on a CPU-only machine the LLM takes 30-60 s of a 5 min TTL.
+    notify_explain_wait_s: float = 0.0
+    dashboard_url: str = "http://localhost:5173"
+    outbox_dir: Path = BACKEND / "outbox"
 
     account_risk_per_trade_pct: float = 0.5
     max_daily_loss_pct: float = 2.0

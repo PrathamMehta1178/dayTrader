@@ -36,4 +36,9 @@ def create_server_app() -> FastAPI:
         background.append((settings.execution_sync_seconds, executor.sync))
     else:
         log.warning("EXECUTION_ENABLED=false: approvals change status only, no paper orders are sent")
-    return create_app(settings, sf, revalidator=revalidator, on_approved=on_approved, background=background)
+    # explanations + email alerts (#18/#30/#31): create_app only defaults this on when it builds
+    # its own session factory, so turn it on explicitly for the real server.
+    followup = settings.explain_enabled or settings.notify_enabled
+    return create_app(
+        settings, sf, revalidator=revalidator, on_approved=on_approved, background=background, followup=followup
+    )

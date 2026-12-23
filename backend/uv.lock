@@ -161,6 +161,7 @@ source = { editable = "." }
 dependencies = [
     { name = "alpaca-py" },
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "lightgbm" },
     { name = "numpy" },
     { name = "pandas" },
@@ -183,6 +184,7 @@ dev = [
 requires-dist = [
     { name = "alpaca-py", specifier = ">=0.30" },
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "httpx2", specifier = ">=2.18.1" },
     { name = "lightgbm", specifier = ">=4.7.0" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.2" },

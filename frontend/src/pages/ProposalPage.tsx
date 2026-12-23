@@ -6,6 +6,7 @@ import type { BarsResponse, ProposalDetail, ProposalEvent } from "../api/types";
 import { Notice, SideTag, StatusBadge } from "../components/bits";
 import DecisionPanel from "../components/DecisionPanel";
 import PriceChart from "../components/PriceChart";
+import Rationale from "../components/Rationale";
 import { AuditTimeline, ChecksTable, FeaturesTable, MLPanel, OrdersList, SizingPanel } from "../components/Trail";
 import { dateTimeET, money, maxLoss, price } from "../lib/format";
 
@@ -129,10 +130,7 @@ export default function ProposalPage() {
               ))}
           </section>
 
-          <section className="card" aria-label="Rationale">
-            <h2>Rationale</h2>
-            {rationale ? <p className="rationale">{rationale}</p> : <p className="muted">No rationale written yet (the local LLM adds it shortly after the proposal).</p>}
-          </section>
+          <Rationale text={rationale} meta={trail.explanation} />
 
           <ChecksTable title="Strategy checks" checks={setupChecks} caption="Every rule that had to pass for the setup to fire." />
           <ChecksTable title="Risk checks" checks={riskChecks} caption="Account-level limits checked before sizing." />
