@@ -170,7 +170,31 @@ uv run daytrader replay --date 2026-05-15 --symbols MSFT --enable orb --model no
 `--enable orb --model none` is for testing only: it treats the strategy as live and skips the model
 gate, so the replay makes real proposals (and therefore new-proposal emails) instead of shadow signals.
 
-## 6. Run the tests
+## 6. Dashboard login
+
+Only the trader should be able to approve trades. Put a password in `.env`:
+
+```
+DASHBOARD_PASSWORD=pick-a-long-passphrase
+SESSION_SECRET=any-long-random-string     # optional: keeps you logged in across restarts
+SESSION_HOURS=12                          # optional: how long a login lasts
+```
+
+Restart `daytrader serve` and the dashboard shows a login page. The session is an HttpOnly,
+SameSite=Strict cookie signed by the server; changing the password logs every browser out, and "Sign
+out" ends the session. Every `/api` route and the live websocket need it. Requests that change
+something (approve, reject, close a position, journal notes) must also come from the dashboard's own
+origin, so another website cannot send them through your browser. Five wrong passwords in five minutes
+lock logins from that address for a few minutes.
+
+Without `DASHBOARD_PASSWORD` there is no login. That is fine on your own computer: the header shows
+"No auth (localhost only)" and the API refuses requests from other machines. `daytrader serve --host
+0.0.0.0` (or any non-localhost address) refuses to start until a password is set. If you open the
+dashboard from another device on your LAN (`npm run dev -- --host`), set a password and set
+`DASHBOARD_URL` to the address you use (e.g. `http://192.168.1.20:5173`), which is the origin allowed
+to send approvals. Plain HTTP on a LAN can be sniffed; use it only on a network you trust.
+
+## 7. Run the tests
 
 ```bash
 cd backend

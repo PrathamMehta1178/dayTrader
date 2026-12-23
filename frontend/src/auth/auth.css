@@ -1,0 +1,31 @@
+/* Login page and the "no auth" note (#23) */
+.login {
+  display: flex;
+  justify-content: center;
+  padding-top: 10vh;
+}
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 92vw);
+}
+.login-card h1 {
+  margin: 0;
+}
+.login-card input {
+  font: inherit;
+  padding: 6px 8px;
+}
+.auth-note {
+  font-size: 0.8rem;
+  color: var(--warn-border);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 1px 6px;
+  cursor: help;
+}
+.center-msg {
+  text-align: center;
+  padding-top: 20vh;
+}

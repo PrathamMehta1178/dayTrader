@@ -634,6 +634,15 @@ details summary {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.btn-small {
+  padding: 3px 9px;
+  font-size: 0.85rem;
+}
+.btn-primary:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .btn-approve:not(:disabled) {
   background: var(--pass);
   border-color: var(--pass);

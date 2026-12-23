@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     execution_entry_timeout_minutes: float = 15  # cancel an unfilled entry after this long
     execution_sync_seconds: float = 5  # how often order status is polled from Alpaca
 
+    # Dashboard login (#23). Unset: no auth, local clients only, and `serve` refuses to bind
+    # beyond localhost. SESSION_SECRET keeps sessions valid across restarts (default: random
+    # per process).
+    dashboard_password: str = ""
+    session_secret: str = ""
+    session_hours: float = 12.0
+
     # End-of-day flatten (#33) and broker reconciliation (#32). Times count back from the
     # close on Alpaca's market clock, so half days (13:00 close) move with it.
     eod_flatten_enabled: bool = True

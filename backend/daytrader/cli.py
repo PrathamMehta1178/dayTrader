@@ -446,8 +446,15 @@ def serve(
     """Run the dashboard API (REST + websocket) with approval re-checks and paper order execution."""
     import uvicorn
 
-    if host not in ("127.0.0.1", "localhost", "::1"):
-        console.print("[yellow]Warning: binding beyond localhost; the API has no auth yet (#23).[/]")
+    from .api.auth import bind_error
+
+    settings = get_settings()
+    err = bind_error(host, settings.dashboard_password)
+    if err:
+        console.print(f"[red]{err}[/]")
+        raise typer.Exit(2)
+    if not settings.dashboard_password:
+        console.print("[yellow]No DASHBOARD_PASSWORD set: no auth, local access only (see docs/SETUP.md).[/]")
     import logging
 
     # daytrader.* INFO logs (explanations, emails, orders) next to uvicorn's own

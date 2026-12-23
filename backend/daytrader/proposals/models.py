@@ -172,3 +172,46 @@ class AuditEvent(Base):
             "actor": self.actor,
             "note": self.note,
         }
+
+
+# ---------------------------------------------------------------------------
+# Journal (#34). Separate tables (no columns added to existing ones), so `create_all`
+# adds them to an existing database without a migration. Rows are deleted with their
+# proposal (ON DELETE CASCADE; foreign keys are on for SQLite).
+# ---------------------------------------------------------------------------
+
+
+class JournalEntry(Base):
+    """The trader's notes and tags for one proposal (trade, rejected idea or shadow signal)."""
+
+    __tablename__ = "journal_entries"
+
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), primary_key=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"notes": self.notes, "tags": list(self.tags or []), "updated_at": _iso(self.updated_at)}
+
+
+class HypotheticalOutcome(Base):
+    """Cached "what would have happened" for a proposal that never traded (SHADOW, REJECTED,
+    EXPIRED, CANCELLED), from the backtest fill simulation on stored bars. Computed lazily,
+    once per proposal, after its session is over (see daytrader.journal.outcomes)."""
+
+    __tablename__ = "hypothetical_outcomes"
+
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), primary_key=True)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    method: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))  # ok | skipped
+    skip_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)  # target | stop | time
+    entry_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    entry_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    exit_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    exit_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    net_r: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pnl: Mapped[float | None] = mapped_column(Float, nullable=True)  # net $ at the proposal's size; None if unsized
+    slippage_bps: Mapped[float | None] = mapped_column(Float, nullable=True)

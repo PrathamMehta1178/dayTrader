@@ -3,8 +3,10 @@ import { NavLink, Route, Routes } from "react-router";
 import { api } from "./api/client";
 import { useLiveStatus } from "./api/live";
 import type { Health } from "./api/types";
+import { useAuth } from "./auth/AuthGate";
 import BrokerPage from "./pages/BrokerPage";
 import FeedPage from "./pages/FeedPage";
+import JournalPage from "./pages/JournalPage";
 import ProposalPage from "./pages/ProposalPage";
 
 export function PaperBanner() {
@@ -47,6 +49,24 @@ function ConnectionStatus() {
   );
 }
 
+/** "No auth" note (no DASHBOARD_PASSWORD: local access only) or a sign-out button. */
+export function AuthControl() {
+  const { status, logout } = useAuth();
+  if (!status) return null;
+  if (!status.auth_required) {
+    return (
+      <span className="auth-note" title="DASHBOARD_PASSWORD is not set: the API only answers this computer. Set it before exposing the dashboard on a network.">
+        No auth (localhost only)
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="btn btn-small" onClick={() => void logout()}>
+      Sign out
+    </button>
+  );
+}
+
 export default function App() {
   return (
     <>
@@ -63,14 +83,17 @@ export default function App() {
             Feed
           </NavLink>
           <NavLink to="/broker">Positions &amp; orders</NavLink>
+          <NavLink to="/journal">Journal &amp; stats</NavLink>
         </nav>
         <ConnectionStatus />
+        <AuthControl />
       </header>
       <main id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<FeedPage />} />
           <Route path="/proposals/:id" element={<ProposalPage />} />
           <Route path="/broker" element={<BrokerPage />} />
+          <Route path="/journal" element={<JournalPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

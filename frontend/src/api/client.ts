@@ -1,14 +1,18 @@
 // Thin fetch wrapper for the dashboard API. Everything goes through the backend:
 // the frontend never talks to Alpaca directly.
 import type {
+  AuthStatus,
   BarsResponse,
   BrokerHealth,
   ClosePositionResponse,
   Health,
+  JournalList,
+  JournalRow,
   ListResponse,
   PnlResponse,
   ProposalDetail,
   ProposalList,
+  StatsResponse,
 } from "./types";
 
 /** Error with the HTTP status and FastAPI's `detail` (string or object). */
@@ -49,11 +53,24 @@ function describeDetail(detail: unknown): string | undefined {
   return undefined;
 }
 
+/** Fired on any 401 from the API (session missing or expired): the auth gate shows the login page. */
+export const UNAUTHORIZED_EVENT = "daytrader:unauthorized";
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
+    credentials: "same-origin",
     ...init,
-    headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers },
+    headers: {
+      Accept: "application/json",
+      // marks the request as the dashboard's own (with the session cookie's SameSite=Strict, CSRF protection)
+      "X-Requested-With": "daytrader",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
   });
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   if (!res.ok) {
     let detail: unknown = undefined;
     try {
@@ -73,7 +90,37 @@ export interface ListParams {
   limit?: number;
 }
 
+export interface JournalParams {
+  start?: string;
+  end?: string;
+  scope?: "all" | "shown" | "trades" | "shadow";
+  strategy?: string;
+  side?: string;
+  symbol?: string;
+  limit?: number;
+}
+
+function qs(p: object): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export const api = {
+  authStatus: () => request<AuthStatus>("/api/auth/status"),
+  login: (password: string) =>
+    request<{ ok: boolean }>("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) }),
+  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
+  journal: (p: JournalParams = {}) => request<JournalList>(`/api/journal${qs(p)}`),
+  journalStats: (p: { start?: string; end?: string } = {}) => request<StatsResponse>(`/api/journal/stats${qs(p)}`),
+  saveJournal: (id: number, body: { notes?: string; tags?: string[] }) =>
+    request<Pick<JournalRow, "notes" | "tags"> & { proposal_id: number }>(`/api/journal/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  /** Plain link (the browser downloads it with the session cookie). */
+  journalCsvUrl: (p: JournalParams = {}) => `/api/journal/export.csv${qs(p)}`,
   health: () => request<Health>("/api/health"),
   listProposals: (p: ListParams = {}) => {
     const q = new URLSearchParams();
