@@ -37,3 +37,19 @@ def get_trading_client():
     s = get_settings()
     check_paper_keys(s.alpaca_api_key)
     return TradingClient(s.alpaca_api_key, s.alpaca_secret_key, paper=PAPER_ONLY)
+
+
+PAPER_BASE_URL = "https://paper-api.alpaca.markets"
+
+
+def assert_paper_client(client) -> None:
+    """Refuse to send orders through anything but a paper client. Every code path that
+    writes to the broker (submit, cancel, close) calls this right before the call, as a
+    second line of defence behind `get_trading_client()` always passing paper=True."""
+    base = getattr(client, "_base_url", None)
+    base = getattr(base, "value", base)  # alpaca BaseURL enum -> str
+    if str(base or "").rstrip("/") != PAPER_BASE_URL:
+        raise LiveTradingRefused(
+            f"refusing to place or change orders: the trading client is not connected to the paper "
+            f"environment ({base!r}). dayTrader only trades with fake money."
+        )

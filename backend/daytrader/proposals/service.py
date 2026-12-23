@@ -251,6 +251,31 @@ def _insert(
     return p
 
 
+def record_check(
+    proposal_id: int,
+    key: str,
+    value: Any,
+    *,
+    actor: str = "system",
+    note: str | None = None,
+    now: datetime | None = None,
+    session: Session | None = None,
+) -> Proposal:
+    """Append `value` to trail[key] (a list) and, with `note`, write an AuditEvent that
+    keeps the current status (from_status == to_status). Used for checks that do not
+    change state, e.g. an approval refused by the price re-check."""
+    now = now or utcnow()
+    with session_scope(session) as s:
+        p = _load(s, proposal_id)
+        trail = dict(p.trail or {})
+        trail[key] = [*(trail.get(key) or []), _jsonable(value)]
+        p.trail = trail
+        if note:
+            s.add(AuditEvent(proposal=p, at=now, from_status=p.status, to_status=p.status, actor=actor, note=note))
+        s.flush()
+    return p
+
+
 def set_rationale(proposal_id: int, rationale: str, *, session: Session | None = None) -> Proposal:
     """Attach the LLM explanation. Not a state change, so no audit event."""
     with session_scope(session) as s:
@@ -265,9 +290,18 @@ def set_rationale(proposal_id: int, rationale: str, *, session: Session | None =
 # ---------------------------------------------------------------------------
 
 
-def approve(proposal_id: int, actor: str, *, now: datetime | None = None, session: Session | None = None) -> Proposal:
+def approve(
+    proposal_id: int,
+    actor: str,
+    *,
+    now: datetime | None = None,
+    session: Session | None = None,
+    shares: int | None = None,
+    note: str | None = None,
+) -> Proposal:
     """PROPOSED -> APPROVED. If the proposal is past expires_at it is moved to EXPIRED
-    instead and ProposalExpired is raised. Approving twice raises IllegalTransition."""
+    instead and ProposalExpired is raised. Approving twice raises IllegalTransition.
+    `shares` replaces the proposed size (re-check at approval or trader override)."""
     now = now or utcnow()
     expired = False
     with session_scope(session) as s:
@@ -276,7 +310,8 @@ def approve(proposal_id: int, actor: str, *, now: datetime | None = None, sessio
             _transition(s, p, S.EXPIRED, "system", now, f"approval by {actor} arrived after expiry", decided_at=now)
             expired = True
         else:
-            _transition(s, p, S.APPROVED, actor, now, decided_at=now)
+            extra = {"shares": int(shares)} if shares is not None else {}
+            _transition(s, p, S.APPROVED, actor, now, note, decided_at=now, **extra)
     if expired:
         raise ProposalExpired(proposal_id, S.PROPOSED, S.APPROVED, f"expired at {p.expires_at.isoformat()}")
     return p

@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -103,6 +103,8 @@ def create_app(
     trading_client_factory: Callable[[], Any] | None = None,
     bars_loader: Callable[..., Any] | None = None,
     on_approved: Callable[[int], Any] | None = None,
+    revalidator: Callable[..., Any] | None = None,
+    background: Sequence[tuple[float, Callable[[], Any]]] = (),
     poll_interval: float | None = 2.0,
     cors_origins: list[str] | None = None,
     clock: Callable[[], datetime] | None = None,
@@ -111,6 +113,10 @@ def create_app(
 
     on_approved: hook called with the proposal id after a successful approval (runs
     after the response). Order execution (#28) plugs in here; default: nothing.
+    revalidator: approval re-check (#27), `execution.revalidate.Revalidator`; called
+    before PROPOSED -> APPROVED. Default None: no re-check (tests, offline use).
+    background: (interval_seconds, fn) pairs run in a thread every interval while the
+    app is up, e.g. the order sync and the halt watcher.
     poll_interval: seconds between DB polls for out-of-process changes; None disables.
     """
     settings = settings or get_settings()
@@ -120,6 +126,18 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
+        extra: list[asyncio.Task] = []
+        for interval, fn in background:
+
+            async def run(interval=interval, fn=fn):
+                while True:
+                    await asyncio.sleep(interval)
+                    try:
+                        await asyncio.to_thread(fn)
+                    except Exception:
+                        log.exception("background task %s failed", getattr(fn, "__qualname__", fn))
+
+            extra.append(asyncio.create_task(run()))
         if poll_interval:
             await asyncio.to_thread(poller.prime)
 
@@ -135,10 +153,11 @@ def create_app(
         try:
             yield
         finally:
-            if task:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+            for t in [task, *extra]:
+                if t:
+                    t.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await t
 
     app = FastAPI(title="dayTrader API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
@@ -146,6 +165,7 @@ def create_app(
     app.state.trading_client_factory = trading_client_factory or _default_trading_client
     app.state.bars_loader = bars_loader or _default_bars_loader
     app.state.on_approved = on_approved
+    app.state.revalidator = revalidator
     app.state.clock = clock
     app.state.poller = poller
 

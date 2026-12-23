@@ -333,12 +333,12 @@ def serve(
     port: int = typer.Option(8000, help="Port"),
     reload: bool = typer.Option(False, help="Auto-reload on code changes (development)"),
 ) -> None:
-    """Run the dashboard API (REST + websocket)."""
+    """Run the dashboard API (REST + websocket) with approval re-checks and paper order execution."""
     import uvicorn
 
     if host not in ("127.0.0.1", "localhost", "::1"):
         console.print("[yellow]Warning: binding beyond localhost; the API has no auth yet (#23).[/]")
-    uvicorn.run("daytrader.api.app:create_app", factory=True, host=host, port=port, reload=reload)
+    uvicorn.run("daytrader.execution.server:create_server_app", factory=True, host=host, port=port, reload=reload)
 
 
 if __name__ == "__main__":

@@ -70,6 +70,10 @@ class ProposalDetail(ProposalSummary):
 
 class Decision(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
+    shares: int | None = Field(
+        default=None, ge=1, le=1_000_000,
+        description="approve only: size override, at most what the risk re-check allows",
+    )  # fmt: skip
 
 
 class Bar(BaseModel):
