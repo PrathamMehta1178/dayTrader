@@ -206,3 +206,121 @@ export interface ClosePositionResponse {
   cancelled_orders: string[];
   close_order: Record<string, unknown>;
 }
+
+/** GET /api/auth/status (#23). */
+export interface AuthStatus {
+  auth_required: boolean;
+  authenticated: boolean;
+  local_only: boolean;
+  session_hours: number;
+}
+
+/** Journal & stats (#34): one proposal with its actual or hypothetical outcome. */
+export interface WashSale {
+  flag: boolean;
+  loss: number;
+  matches: { proposal_id: number; entry_at: string; days: number }[];
+  window_days: number;
+  note: string;
+}
+
+export interface JournalRow {
+  proposal_id: number;
+  day: string;
+  created_at: string | null;
+  symbol: string;
+  strategy: string;
+  side: string;
+  status: string;
+  /** trade | open | pending | working | shadow | rejected | expired | cancelled */
+  kind: string;
+  shares: number;
+  entry: number;
+  stop: number;
+  target: number;
+  source: "actual" | "hypothetical" | null;
+  outcome_status: "ok" | "skipped" | "pending" | null;
+  skip_reason: string | null;
+  outcome: string | null;
+  entry_at: string | null;
+  entry_price: number | null;
+  exit_at: string | null;
+  exit_price: number | null;
+  qty: number | null;
+  pnl: number | null;
+  r: number | null;
+  hold_min: number | null;
+  reject_reason: string | null;
+  notes: string | null;
+  tags: string[];
+  wash_sale: WashSale | null;
+  link: string;
+}
+
+export interface Labeling {
+  pending: number;
+  running: boolean;
+  last_error: string | null;
+}
+
+export interface JournalList {
+  items: JournalRow[];
+  count: number;
+  total: number;
+  labeling: Labeling;
+  wash_sale_note: string;
+}
+
+export interface OutcomeStats {
+  count: number;
+  wins: number;
+  losses: number;
+  win_rate: number | null;
+  avg_r: number | null;
+  total_r: number;
+  avg_pnl: number | null;
+  total_pnl: number;
+  max_drawdown: number;
+  max_drawdown_r: number;
+  avg_hold_min: number | null;
+}
+
+export interface ActualStats extends OutcomeStats {
+  proposed: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+  cancelled: number;
+  pending: number;
+  approval_rate: number | null;
+  open: number;
+}
+
+export interface HypotheticalStats extends OutcomeStats {
+  signals: number;
+  unlabeled: number;
+  skipped: Record<string, number>;
+}
+
+export type Grouped<T> = T & { key: string };
+
+export interface StatsResponse {
+  range: { start: string | null; end: string | null };
+  actual: {
+    overall: ActualStats;
+    by_day: Grouped<ActualStats>[];
+    by_strategy: Grouped<ActualStats>[];
+    by_side: Grouped<ActualStats>[];
+  };
+  hypothetical: {
+    overall: HypotheticalStats;
+    by_kind: Grouped<HypotheticalStats>[];
+    by_day: Grouped<HypotheticalStats>[];
+    by_strategy: Grouped<HypotheticalStats>[];
+    by_side: Grouped<HypotheticalStats>[];
+  };
+  wash_sales: number;
+  labeling: Labeling;
+  method: string;
+  wash_sale_note: string;
+}

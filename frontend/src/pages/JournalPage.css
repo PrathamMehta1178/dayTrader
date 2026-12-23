@@ -1,0 +1,56 @@
+/* Journal & stats page (#34) */
+.journal-page .card {
+  margin-bottom: 14px;
+}
+.journal-page h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.journal-page caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 10px 0 4px;
+}
+.journal-page .tiles {
+  margin-bottom: 6px;
+}
+.journal-page .controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.journal-page .row-hypo td {
+  color: var(--muted);
+}
+.journal-page .notes-cell {
+  min-width: 160px;
+  max-width: 340px;
+  white-space: pre-wrap;
+}
+.journal-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+}
+.journal-edit textarea,
+.journal-edit input {
+  font: inherit;
+  padding: 4px 6px;
+}
+.wash {
+  display: inline-block;
+  border: 1px dashed var(--fail);
+  color: var(--fail);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 0.75rem;
+  cursor: help;
+}
+.journal-notes p {
+  margin: 4px 0;
+}
+a.btn-small {
+  text-decoration: none;
+  color: inherit;
+}

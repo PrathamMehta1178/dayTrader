@@ -22,6 +22,7 @@ class Health(BaseModel):
     db: str
     broker_configured: bool
     ws_clients: int
+    auth: bool = False  # a dashboard password is set (#23)
 
 
 class AuditOut(_Open):

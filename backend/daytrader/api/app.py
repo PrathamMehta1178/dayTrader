@@ -23,9 +23,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from .. import proposals as P
 from ..config import Settings, get_settings
+from ..journal.outcomes import OutcomeLabeler
 from ..proposals.models import AuditEvent, Base, Proposal
 from . import events
+from .auth import Auth, AuthMiddleware, origin_of
+from .auth import router as auth_router
 from .routes_broker import router as broker_router
+from .routes_journal import router as journal_router
 from .routes_proposals import router as proposals_router
 from .schemas import Health
 
@@ -185,10 +189,21 @@ def create_app(
     app.state.revalidator = revalidator
     app.state.clock = clock
     app.state.poller = poller
+    # hypothetical outcomes for the journal (#34), computed in background tasks
+    app.state.labeler = OutcomeLabeler(session_factory, lambda *a, **k: app.state.bars_loader(*a, **k), clock=clock)
 
+    # auth (#23): every /api route but /api/auth/* and the websocket. Added before CORS so
+    # CORS stays outermost (preflights and 401s get CORS headers).
+    origins = cors_origins if cors_origins is not None else DEV_ORIGINS
+    app.state.auth = Auth.from_settings(settings)
+    if not app.state.auth.required:
+        log.warning("DASHBOARD_PASSWORD is not set: no auth, the API only answers local clients")
+    app.add_middleware(
+        AuthMiddleware, auth=app.state.auth, allowed_origins=[*origins, origin_of(settings.dashboard_url) or ""]
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins if cors_origins is not None else DEV_ORIGINS,
+        allow_origins=origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -209,14 +224,17 @@ def create_app(
             "db": db,
             "broker_configured": bool(settings.alpaca_api_key),
             "ws_clients": events.bus.subscriber_count,
+            "auth": request.app.state.auth.required,
         }
 
+    app.include_router(auth_router)
     app.include_router(proposals_router)
     app.include_router(broker_router)
+    app.include_router(journal_router)
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
-        # auth (#23): check the session cookie/token here before accept()
+        # auth (#23): AuthMiddleware has checked the origin and session cookie before this runs
         await websocket.accept()
         q = events.bus.subscribe()
         try:

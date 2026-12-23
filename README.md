@@ -64,6 +64,9 @@ Alpaca market data ──► rule strategies ──► edge gate ──► ML sc
 | Alerts | Gmail emails: new proposals, fills/closes/cancels/expiries, end-of-day summary (outbox until Gmail is set up) | ✅ |
 | Execution | Approval price re-check, Alpaca paper bracket orders, order sync | ✅ |
 | Execution | End-of-day flatten | 🔜 |
+| Journal | Stats by day/strategy/side, notes and tags, wash-sale flag, CSV export | ✅ |
+| Journal | "What would have happened" for shadow/rejected/expired proposals (forward test, net of costs) | ✅ |
+| Auth | Single-user login (`DASHBOARD_PASSWORD`), session cookie, CSRF/origin checks | ✅ |
 
 ## Roadmap
 
@@ -77,9 +80,9 @@ Each phase is a [milestone](../../milestones); progress is tracked on the [proje
   (R6b: market drift, not an edge), ML setup discovery (R7), top-k per day. Every strategy stays in shadow
   mode until one passes the success criteria. See [docs/RESEARCH.md](docs/RESEARCH.md).
 - **Phase 3: Proposal engine.** ✅ Risk engine, proposal store, live engine (shadow mode), replay, Ollama explainer.
-- **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API, React dashboard, approval price re-check, Alpaca paper bracket orders, positions & P&L. 🔜 Login (#23).
+- **Phase 4: Dashboard & execution.** ✅ FastAPI + websocket API, React dashboard, approval price re-check, Alpaca paper bracket orders, positions & P&L, login (#23).
 - **Phase 5: Alerts.** ✅ Gmail email notifications (needs a Gmail app password, see [docs/SETUP.md](docs/SETUP.md#4-gmail-alerts)).
-- **Phase 6: Operations.** Position monitoring, end-of-day flatten, performance stats, journaling.
+- **Phase 6: Operations.** ✅ Performance stats, shadow forward test and journal (#34). 🔜 Position monitoring, end-of-day flatten.
 
 ## Everything is free
 
@@ -124,8 +127,16 @@ npm run dev
 
 The dashboard has a live proposal feed, a detail page for each proposal (chart, every check, ML score,
 sizing, rationale, audit trail), approve/reject with a confirm step, and a positions & orders page for
-the paper account (P&L, working orders, close a position with a confirm step). Every page shows the
-"Paper trading — fake money only" banner.
+the paper account (P&L, working orders, close a position with a confirm step), and a **Journal & stats**
+page: win rate, average R and $, P&L, drawdown, hold time and approval rate by day, strategy and side;
+what shadow, rejected and expired proposals would have done (simulated net of costs once the session is
+over, so shadow mode works as a forward test); per-trade notes and tags, wash-sale flags (informational:
+paper trades have no tax effect) and CSV export. Every page shows the "Paper trading — fake money only"
+banner.
+
+**Login.** Set `DASHBOARD_PASSWORD` in `.env` to require a login (HttpOnly session cookie, 12 h). Without
+it there is no auth: the header says "No auth (localhost only)", the API only answers this computer, and
+`daytrader serve --host 0.0.0.0` refuses to start. See [docs/SETUP.md](docs/SETUP.md#6-dashboard-login).
 
 **What approving does.** The API fetches the latest trade and re-checks the proposal: if price went
 through the stop, reached the target, or moved more than `APPROVE_MAX_DRIFT_R` (0.25 R) from the entry,
@@ -177,7 +188,8 @@ backend/daytrader/
   risk.py            position sizing and account limits
   proposals/         proposal store and state machine (SQLite)
   engine/            live engine and replay
-  api/               FastAPI REST + websocket
+  api/               FastAPI REST + websocket, login (auth.py)
+  journal/           stats, hypothetical outcomes of never-traded proposals, wash-sale flags, CSV
   explain/           Ollama explanations, grounded in the trail (template fallback)
   notify/            email alerts: Gmail SMTP or backend/outbox/, end-of-day summary
   followup.py        follows the audit log: queues explanations, sends alerts
