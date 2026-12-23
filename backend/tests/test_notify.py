@@ -270,3 +270,26 @@ def test_event_email_without_fill_details_does_not_crash():
     p = P.get(new_proposal()).to_dict()
     e = event_email(p, {"id": 7, "to_status": "CLOSED", "note": None, "at": T0.isoformat(), "actor": "broker"}, "http://d")
     assert "P&L" in e.text and e.key == f"event:{p['id']}:CLOSED:{T0.isoformat()}"
+
+
+def test_audit_notes_without_a_state_change_send_no_email(tmp_path):
+    """Reconciliation / flatten notes keep the status (FILLED -> FILLED): not a new fill."""
+    n = notifier(outbox_mailer(tmp_path))
+    pid = new_proposal()
+    P.approve(pid, "me", now=T0)
+    P.mark_submitted(pid, "o-1", now=T0)
+    P.mark_filled(pid, 100.05, 250, filled_at=T0)
+    P.record_check(pid, "reconcile", {"code": "x"}, note="reconcile warning: x", now=T0)
+    note = P.get(pid).events[-1].to_dict()
+    assert note["from_status"] == note["to_status"] == "FILLED"
+    assert n.on_transition(pid, note) is None and outbox_files(tmp_path) == []
+
+
+def test_ops_alert_is_sent_once_per_key(tmp_path):
+    n = notifier(outbox_mailer(tmp_path))
+    assert n.alert("eod:2026-12-22:not_flat", "1 trade still open", ["#1 AAPL FILLED"]) == "outbox"
+    assert n.alert("eod:2026-12-22:not_flat", "1 trade still open", ["#1 AAPL FILLED"]) == "duplicate"
+    [eml] = outbox_files(tmp_path)
+    msg = msg_of(eml)
+    assert msg["Subject"] == "[dayTrader] ALERT: 1 trade still open"
+    assert "#1 AAPL FILLED" in msg.get_body(("plain",)).get_content() and "http://dash.test/broker" in msg.get_body(("plain",)).get_content()

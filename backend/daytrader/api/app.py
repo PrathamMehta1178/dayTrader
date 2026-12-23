@@ -26,6 +26,7 @@ from ..config import Settings, get_settings
 from ..proposals.models import AuditEvent, Base, Proposal
 from . import events
 from .routes_broker import router as broker_router
+from .routes_ops import router as ops_router
 from .routes_proposals import router as proposals_router
 from .schemas import Health
 
@@ -213,6 +214,7 @@ def create_app(
 
     app.include_router(proposals_router)
     app.include_router(broker_router)
+    app.include_router(ops_router)
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:

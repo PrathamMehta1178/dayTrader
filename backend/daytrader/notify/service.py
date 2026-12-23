@@ -176,6 +176,8 @@ class Notifier:
         to = event.get("to_status")
         if to not in self.events or to in ("PROPOSED", "SHADOW"):
             return None
+        if event.get("from_status") == to:
+            return None  # a note in the audit log (re-check, reconciliation, flatten), not a state change
         p = self._load(proposal_id)
         if p is None:
             return None
@@ -213,6 +215,17 @@ class Notifier:
             done = already(s, f"eod:{now_et.date().isoformat()}")
         if not done:
             self.send_eod(now_et.date())
+
+    def alert(self, key: str, subject: str, lines: list[str]) -> str:
+        """An operations alert (#32/#33: a position that failed to flatten, a broker mismatch).
+        Sent once per `key`, also across restarts; never batched into a digest."""
+        email = E.alert_email(key, subject, lines, self.dashboard_url)
+        with self._lock:
+            with self._session() as s:
+                self._ensure(s)
+                if already(s, email.key):
+                    return "duplicate"
+            return self._send_now(email)
 
     def send_test(self) -> str:
         return self.deliver(E.test_email(self.mailer.transport), force=True)

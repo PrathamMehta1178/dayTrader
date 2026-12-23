@@ -243,6 +243,17 @@ def digest_email(items: list[Email]) -> Email:
     return Email(subject[:200], text, body, "digest", "digest:" + ",".join(i.key for i in items))
 
 
+def alert_email(key: str, subject: str, lines: list[str], dashboard_url: str) -> Email:
+    """Operations alert (end-of-day flatten, broker reconciliation). `key` de-duplicates."""
+    url = dashboard_url.rstrip("/") + "/broker"
+    title = f"Action needed: {subject}"
+    body = "\n".join(f"- {x}" for x in lines)
+    return Email(
+        f"{PREFIX} ALERT: {subject}"[:200], _text(title, [], [body], url),
+        _page(title, [], [_pre(body)], ("Open positions & orders", url)), "alert", f"alert:{key}",
+    )  # fmt: skip
+
+
 def test_email(transport: str) -> Email:
     now = datetime.now(NY).strftime("%Y-%m-%d %H:%M:%S ET")
     rows = [("Sent", now), ("Transport", transport)]
