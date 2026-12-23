@@ -54,14 +54,16 @@ Alpaca market data ──► rule strategies ──► edge gate ──► ML sc
 | Backtest | Portfolio backtest with the same strategy/ML/risk code, incl. top-k per day | ✅ |
 | Research | Harness: experiment registry, day-bootstrap CIs, random baselines, locked holdout | ✅ |
 | Risk | Position sizing, daily loss limit, max positions, buying power, time to close | ✅ |
+| Risk | Shortability / easy to borrow, short-sale restriction (Rule 201), halts, earnings days | ✅ |
 | Workflow | Proposal lifecycle (shadow / proposed → approved → filled → closed) in SQLite | ✅ |
 | Engine | Live engine with edge / model / risk / budget gates; shadow mode | ✅ |
 | Engine | Replay any past session through the live engine (`daytrader replay`) | ✅ |
 | API | FastAPI REST + websocket (`daytrader serve`) | ✅ |
-| UI | React dashboard: live feed, proposal detail with chart, approve/reject | ✅ |
+| UI | React dashboard: live feed, proposal detail with chart, approve/reject, positions & P&L | ✅ |
 | Explain | Ollama-written rationale per proposal, number-checked against the trail, template fallback | ✅ |
 | Alerts | Gmail emails: new proposals, fills/closes/cancels/expiries, end-of-day summary (outbox until Gmail is set up) | ✅ |
-| Execution | Alpaca paper bracket orders, position sync, end-of-day flatten | 🔜 |
+| Execution | Approval price re-check, Alpaca paper bracket orders, order sync | ✅ |
+| Execution | End-of-day flatten | 🔜 |
 
 ## Roadmap
 
@@ -122,9 +124,20 @@ npm run dev
 ```
 
 The dashboard has a live proposal feed, a detail page for each proposal (chart, every check, ML score,
-sizing, rationale, audit trail), approve/reject with a confirm step, and a read-only view of the paper
-account. Every page shows the "Paper trading — fake money only" banner. Approving only changes the
-proposal's status for now; sending the order to Alpaca is #28.
+sizing, rationale, audit trail), approve/reject with a confirm step, and a positions & orders page for
+the paper account (P&L, working orders, close a position with a confirm step). Every page shows the
+"Paper trading — fake money only" banner.
+
+**What approving does.** The API fetches the latest trade and re-checks the proposal: if price went
+through the stop, reached the target, or moved more than `APPROVE_MAX_DRIFT_R` (0.25 R) from the entry,
+the proposal expires; if a risk limit fails now (positions, daily loss, buying power, shortability, SSR,
+halt), it stays pending and the reason is shown. Both are recorded in the audit trail. If the check
+passes, a bracket order (limit entry at the proposed price, stop-loss and take-profit legs, `day`) goes to
+the Alpaca **paper** account, and the order sync (every 5 s) moves the proposal to filled and closed with
+its realized P&L. An entry still unfilled after 15 minutes is cancelled. Approving therefore needs paper
+keys and an open market. `EXECUTION_ENABLED=false` keeps the re-check but sends no orders. Earnings days
+come from a hand-maintained `backend/earnings_dates.csv` (`symbol,date` rows); symbols not in it show as
+"unknown" in the trail.
 
 **Trying it outside market hours.** Insert a few demo proposals into your local database:
 

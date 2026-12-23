@@ -2,8 +2,10 @@
 // the frontend never talks to Alpaca directly.
 import type {
   BarsResponse,
+  ClosePositionResponse,
   Health,
   ListResponse,
+  PnlResponse,
   ProposalDetail,
   ProposalList,
 } from "./types";
@@ -96,6 +98,10 @@ export const api = {
   positions: () => request<ListResponse<Record<string, unknown>>>("/api/positions"),
   orders: (status: "open" | "closed" | "all" = "all") =>
     request<ListResponse<Record<string, unknown>>>(`/api/orders?status=${status}`),
+  pnl: () => request<PnlResponse>("/api/pnl"),
+  /** Paper account only: cancels the symbol's open orders, then closes at market. */
+  closePosition: (symbol: string) =>
+    request<ClosePositionResponse>(`/api/positions/${encodeURIComponent(symbol)}/close`, { method: "POST" }),
 };
 
 export type Api = typeof api;

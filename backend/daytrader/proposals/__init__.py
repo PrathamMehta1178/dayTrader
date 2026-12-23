@@ -26,6 +26,7 @@ from .service import (
     list_recent,
     mark_filled,
     mark_submitted,
+    record_check,
     reject,
     set_rationale,
 )
@@ -60,6 +61,7 @@ __all__ = [
     "list_recent",
     "mark_filled",
     "mark_submitted",
+    "record_check",
     "reject",
     "session_scope",
     "set_rationale",

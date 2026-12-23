@@ -1,8 +1,13 @@
-// Read-only view of the Alpaca *paper* account, via the backend.
-import { useCallback, useEffect, useState } from "react";
+// Positions & orders (#29): the Alpaca *paper* account via the backend, P&L, and a
+// close-position action with a confirm step. Refreshes itself every REFRESH_MS.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { ApiError, api } from "../api/client";
-import { Notice } from "../components/bits";
-import { dateTimeET, humanize, money, num } from "../lib/format";
+import type { JournalTrade, PnlResponse } from "../api/types";
+import { Notice, SideTag } from "../components/bits";
+import { dateTimeET, humanize, money, num, price } from "../lib/format";
+
+export const REFRESH_MS = 15_000;
 
 type Load<T> = { kind: "loading" } | { kind: "ok"; data: T } | { kind: "error"; status?: number; message: string };
 
@@ -25,16 +30,34 @@ const ACCOUNT_SHOW: [string, "money" | "num"][] = [
   ["long_market_value", "money"],
   ["short_market_value", "money"],
   ["daytrade_count", "num"],
-  ["pattern_day_trader", "num"],
   ["status", "num"],
 ];
-const POS_COLS = ["symbol", "side", "qty", "avg_entry_price", "current_price", "market_value", "unrealized_pl", "unrealized_plpc"];
-const ORDER_COLS = ["symbol", "side", "type", "order_class", "status", "qty", "filled_qty", "filled_avg_price", "limit_price", "stop_price", "submitted_at"];
+const POS_COLS = ["symbol", "side", "qty", "avg_entry_price", "current_price", "market_value", "unrealized_pl", "unrealized_plpc", "unrealized_intraday_pl"];
+const ORDER_COLS = ["symbol", "side", "type", "order_class", "status", "qty", "filled_qty", "filled_avg_price", "limit_price", "stop_price", "legs", "submitted_at"];
+
+/** Green for a gain, red for a loss. */
+export function Pl({ v }: { v: number | null | undefined }) {
+  if (v == null || !Number.isFinite(v)) return <span className="muted">–</span>;
+  const cls = v > 0 ? "pl-pos" : v < 0 ? "pl-neg" : "";
+  return <span className={cls}>{(v > 0 ? "+" : "") + money(v)}</span>;
+}
+
+function legsSummary(legs: unknown): string {
+  if (!Array.isArray(legs) || !legs.length) return "–";
+  return legs
+    .map((l: Record<string, unknown>) => {
+      const px = (l.limit_price ?? l.stop_price) as number | null;
+      return `${l.type ?? "?"} ${price(px)} (${l.status ?? "?"})`;
+    })
+    .join(", ");
+}
 
 function cell(k: string, v: unknown) {
   if (k.endsWith("_at")) return dateTimeET(v as string | null);
+  if (k === "legs") return legsSummary(v);
   if (k === "unrealized_plpc" && typeof v === "number") return `${(v * 100).toFixed(2)}%`;
-  if (/price|value|_pl$|cost/.test(k) && typeof v === "number") return money(v);
+  if (/_pl$/.test(k) && typeof v === "number") return <Pl v={v} />;
+  if (/price|value|cost/.test(k) && typeof v === "number") return money(v);
   return num(v);
 }
 
@@ -54,7 +77,17 @@ function BrokerError({ status, message }: { status?: number; message: string }) 
   );
 }
 
-function Table({ rows, cols, empty }: { rows: Record<string, unknown>[]; cols: string[]; empty: string }) {
+function Table({
+  rows,
+  cols,
+  empty,
+  action,
+}: {
+  rows: Record<string, unknown>[];
+  cols: string[];
+  empty: string;
+  action?: (row: Record<string, unknown>) => ReactNode;
+}) {
   if (!rows.length) return <p className="muted">{empty}</p>;
   return (
     <div className="table-scroll">
@@ -66,6 +99,11 @@ function Table({ rows, cols, empty }: { rows: Record<string, unknown>[]; cols: s
                 {humanize(c)}
               </th>
             ))}
+            {action && (
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -74,6 +112,7 @@ function Table({ rows, cols, empty }: { rows: Record<string, unknown>[]; cols: s
               {cols.map((c) => (
                 <td key={c}>{cell(c, r[c])}</td>
               ))}
+              {action && <td>{action(r)}</td>}
             </tr>
           ))}
         </tbody>
@@ -82,27 +121,178 @@ function Table({ rows, cols, empty }: { rows: Record<string, unknown>[]; cols: s
   );
 }
 
-export default function BrokerPage() {
+function PnlSummary({ pnl }: { pnl: PnlResponse }) {
+  const b = pnl.broker;
+  return (
+    <>
+      {pnl.broker_error && <p className="muted small">Broker figures unavailable: {pnl.broker_error}</p>}
+      <dl className="kv kv-row">
+      <div>
+        <dt>Day P&amp;L</dt>
+        <dd>{b ? <Pl v={b.day_pl} /> : "–"}</dd>
+      </div>
+      <div>
+        <dt>Realized today</dt>
+        <dd>{b ? <Pl v={b.realized_pl_today} /> : "–"}</dd>
+      </div>
+      <div>
+        <dt>Unrealized</dt>
+        <dd>{b ? <Pl v={b.unrealized_pl} /> : "–"}</dd>
+      </div>
+      <div>
+        <dt>Unrealized today</dt>
+        <dd>{b ? <Pl v={b.unrealized_intraday_pl} /> : "–"}</dd>
+      </div>
+      <div>
+        <dt>dayTrader realized today</dt>
+        <dd>
+          <Pl v={pnl.journal.realized_pl_today} />
+        </dd>
+      </div>
+      </dl>
+    </>
+  );
+}
+
+function TradesTable({ trades, empty, closed }: { trades: JournalTrade[]; empty: string; closed: boolean }) {
+  if (!trades.length) return <p className="muted">{empty}</p>;
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">proposal</th>
+            <th scope="col">symbol</th>
+            <th scope="col">side</th>
+            <th scope="col">status</th>
+            <th scope="col">qty</th>
+            <th scope="col">fill</th>
+            <th scope="col">stop / target</th>
+            {closed && <th scope="col">exit</th>}
+            {closed && <th scope="col">reason</th>}
+            {closed && <th scope="col">realized P&amp;L</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {trades.map((t) => (
+            <tr key={t.proposal_id}>
+              <td>
+                <Link to={`/proposals/${t.proposal_id}`}>#{t.proposal_id}</Link>
+              </td>
+              <td>{t.symbol}</td>
+              <td>
+                <SideTag side={t.side} />
+              </td>
+              <td>{t.status.toLowerCase()}</td>
+              <td>{t.filled_qty ?? t.shares}</td>
+              <td>{price(t.filled_avg_price)}</td>
+              <td>
+                {price(t.stop)} / {price(t.target)}
+              </td>
+              {closed && <td>{price(t.exit_price)}</td>}
+              {closed && <td>{t.exit_reason ?? "–"}</td>}
+              {closed && (
+                <td>
+                  <Pl v={t.realized_pnl} />
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CloseButton({ symbol, qty, onClosed }: { symbol: string; qty: unknown; onClosed: (msg: string) => void }) {
+  const [mode, setMode] = useState<"idle" | "confirm" | "busy">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (mode === "confirm") confirmRef.current?.focus();
+  }, [mode]);
+
+  const close = async () => {
+    setMode("busy");
+    setError(null);
+    try {
+      const r = await api.closePosition(symbol);
+      setMode("idle");
+      onClosed(`Close order sent for ${r.symbol}${r.cancelled_orders.length ? ` (cancelled ${r.cancelled_orders.length} open order(s) first)` : ""}.`);
+    } catch (e) {
+      setMode("idle");
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  if (mode === "confirm") {
+    return (
+      <div className="confirm" role="alertdialog" aria-labelledby={`close-${symbol}-h`}>
+        <h3 id={`close-${symbol}-h`}>
+          Close {num(qty)} {symbol} at market?
+        </h3>
+        <p className="muted small">Cancels its stop and target orders first. Paper account, fake money.</p>
+        <div className="btn-row">
+          <button ref={confirmRef} className="btn btn-reject" onClick={() => void close()}>
+            Confirm close
+          </button>
+          <button className="btn" onClick={() => setMode("idle")}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <button className="btn btn-reject" disabled={mode === "busy"} onClick={() => setMode("confirm")} aria-label={`Close ${symbol} position`}>
+        {mode === "busy" ? "Closing…" : "Close…"}
+      </button>
+      {error && (
+        <Notice kind="warn" title="Not closed">
+          {error}
+        </Notice>
+      )}
+    </>
+  );
+}
+
+export default function BrokerPage({ refreshMs = REFRESH_MS }: { refreshMs?: number }) {
   const [orderStatus, setOrderStatus] = useState<"open" | "closed" | "all">("all");
+  const [flash, setFlash] = useState<string | null>(null);
   const [account, reloadAccount] = useLoad(() => api.account(), []);
   const [positions, reloadPositions] = useLoad(() => api.positions(), []);
   const [orders, reloadOrders] = useLoad(() => api.orders(orderStatus), [orderStatus]);
-  const refresh = () => {
+  const [pnl, reloadPnl] = useLoad(() => api.pnl(), []);
+  const refresh = useCallback(() => {
     reloadAccount();
     reloadPositions();
     reloadOrders();
+    reloadPnl();
+  }, [reloadAccount, reloadPositions, reloadOrders, reloadPnl]);
+
+  useEffect(() => {
+    if (!refreshMs) return;
+    const t = setInterval(refresh, refreshMs);
+    return () => clearInterval(t);
+  }, [refresh, refreshMs]);
+
+  const onClosed = (msg: string) => {
+    setFlash(msg);
+    refresh();
   };
 
   return (
     <section aria-labelledby="broker-h">
       <div className="page-head">
-        <h1 id="broker-h">Paper account</h1>
+        <h1 id="broker-h">Positions &amp; orders</h1>
         <div className="controls">
           <button className="btn" onClick={refresh}>
             Refresh
           </button>
         </div>
       </div>
+      {flash && <Notice title={flash}>The order sync records the exit on the proposal once it fills.</Notice>}
 
       {account.kind === "error" ? (
         <BrokerError status={account.status} message={account.message} />
@@ -124,13 +314,27 @@ export default function BrokerPage() {
         </section>
       )}
 
+      <section className="card" aria-label="P&L">
+        <h2>P&amp;L</h2>
+        {pnl.kind === "loading" && <p className="muted">Loading…</p>}
+        {pnl.kind === "error" && <BrokerError status={pnl.status} message={pnl.message} />}
+        {pnl.kind === "ok" && <PnlSummary pnl={pnl.data} />}
+      </section>
+
       {account.kind !== "error" || account.status !== 503 ? (
         <>
           <section className="card" aria-label="Positions">
             <h2>Positions</h2>
             {positions.kind === "loading" && <p className="muted">Loading…</p>}
             {positions.kind === "error" && <BrokerError status={positions.status} message={positions.message} />}
-            {positions.kind === "ok" && <Table rows={positions.data.items} cols={POS_COLS} empty="No open positions." />}
+            {positions.kind === "ok" && (
+              <Table
+                rows={positions.data.items}
+                cols={POS_COLS}
+                empty="No open positions."
+                action={(r) => <CloseButton symbol={String(r.symbol)} qty={r.qty} onClosed={onClosed} />}
+              />
+            )}
           </section>
           <section className="card" aria-label="Orders">
             <h2>
@@ -147,6 +351,16 @@ export default function BrokerPage() {
           </section>
         </>
       ) : null}
+
+      {pnl.kind === "ok" && (
+        <section className="card" aria-label="dayTrader trades">
+          <h2>dayTrader trades</h2>
+          <h3>Open</h3>
+          <TradesTable trades={pnl.data.journal.open} empty="No open dayTrader trades." closed={false} />
+          <h3>Closed today</h3>
+          <TradesTable trades={pnl.data.journal.closed_today} empty="No trades closed today." closed />
+        </section>
+      )}
     </section>
   );
 }

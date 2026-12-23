@@ -679,3 +679,13 @@ details summary {
     padding: 10px;
   }
 }
+
+/* P&L colouring on the positions page */
+.pl-pos {
+  color: var(--pass);
+  font-weight: 600;
+}
+.pl-neg {
+  color: var(--fail);
+  font-weight: 600;
+}

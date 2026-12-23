@@ -165,3 +165,44 @@ export interface ListResponse<T> {
   items: T[];
   count: number;
 }
+
+/** One dayTrader trade (a proposal with its order) from GET /api/pnl. */
+export interface JournalTrade {
+  proposal_id: number;
+  symbol: string;
+  side: string;
+  strategy: string;
+  status: string;
+  shares: number;
+  entry: number;
+  stop: number;
+  target: number;
+  broker_order_id?: string | null;
+  submitted_at?: string | null;
+  filled_at?: string | null;
+  filled_qty?: number | null;
+  filled_avg_price?: number | null;
+  exit_price?: number | null;
+  exit_at?: string | null;
+  exit_reason?: string | null;
+  realized_pnl?: number | null;
+}
+
+export interface PnlResponse {
+  journal: { realized_pl_today: number; closed_today: JournalTrade[]; open: JournalTrade[] };
+  broker: {
+    equity: number;
+    day_pl: number;
+    unrealized_pl: number;
+    unrealized_intraday_pl: number;
+    realized_pl_today: number;
+    open_positions: number;
+  } | null;
+  broker_error: string | null;
+}
+
+export interface ClosePositionResponse {
+  symbol: string;
+  cancelled_orders: string[];
+  close_order: Record<string, unknown>;
+}
