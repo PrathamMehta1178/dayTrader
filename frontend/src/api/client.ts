@@ -132,10 +132,11 @@ export const api = {
   },
   getProposal: (id: number) => request<ProposalDetail>(`/api/proposals/${id}`),
   getBars: (id: number) => request<BarsResponse>(`/api/proposals/${id}/bars`),
-  approve: (id: number, note?: string) =>
+  /** `shares` (optional) approves fewer shares than proposed; the server re-checks risk and caps it. */
+  approve: (id: number, note?: string, shares?: number) =>
     request<ProposalDetail>(`/api/proposals/${id}/approve`, {
       method: "POST",
-      body: JSON.stringify(note ? { note } : {}),
+      body: JSON.stringify({ ...(note ? { note } : {}), ...(shares !== undefined ? { shares } : {}) }),
     }),
   reject: (id: number, note?: string) =>
     request<ProposalDetail>(`/api/proposals/${id}/reject`, {

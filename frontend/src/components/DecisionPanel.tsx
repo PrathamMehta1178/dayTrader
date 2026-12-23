@@ -31,6 +31,9 @@ export function explainConflict(error: string, status: string, message: string, 
 export default function DecisionPanel({ proposal: p, onDecided, onRefresh }: Props) {
   const [mode, setMode] = useState<Mode>("idle");
   const [note, setNote] = useState("");
+  // share-size override (#27): 1..proposed; the server re-checks risk and caps it again
+  const [sharesText, setSharesText] = useState(String(p.shares));
+  const sharesId = useId();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -39,8 +42,11 @@ export default function DecisionPanel({ proposal: p, onDecided, onRefresh }: Pro
   const shadow = isShadow(p);
   const canApprove = !shadow && p.actions.includes("approve");
   const canReject = !shadow && p.actions.includes("reject");
-  const loss = maxLoss(p);
   const rps = p.risk_per_share ?? Math.abs(p.entry - p.stop);
+  const parsed = Number(sharesText);
+  const sharesValid = Number.isInteger(parsed) && parsed >= 1 && parsed <= p.shares;
+  const shares = sharesValid ? parsed : p.shares;
+  const loss = maxLoss({ ...p, shares });
 
   useEffect(() => {
     if (mode === "confirm-approve" || mode === "confirm-reject") confirmRef.current?.focus();
@@ -57,7 +63,12 @@ export default function DecisionPanel({ proposal: p, onDecided, onRefresh }: Pro
     setError(null);
     setDone(null);
     try {
-      const res = kind === "approve" ? await api.approve(p.id, note.trim() || undefined) : await api.reject(p.id, note.trim() || undefined);
+      const res =
+        kind === "approve"
+          ? shares === p.shares
+            ? await api.approve(p.id, note.trim() || undefined)
+            : await api.approve(p.id, note.trim() || undefined, shares)
+          : await api.reject(p.id, note.trim() || undefined);
       setDone(kind === "approve" ? `Approved. Status is now ${res.status}.` : `Rejected. Status is now ${res.status}.`);
       setNote("");
       onDecided(res);
@@ -117,22 +128,39 @@ export default function DecisionPanel({ proposal: p, onDecided, onRefresh }: Pro
       {mode === "confirm-approve" ? (
         <div className="confirm" role="alertdialog" aria-labelledby="confirm-approve-h" aria-describedby="confirm-approve-d">
           <h3 id="confirm-approve-h">
-            Approve {p.side.toLowerCase() === "long" ? "BUY" : "SELL SHORT"} {p.shares} {p.symbol}?
+            Approve {p.side.toLowerCase() === "long" ? "BUY" : "SELL SHORT"} {shares} {p.symbol}?
           </h3>
           <div id="confirm-approve-d">
             <p>
               Entry {price(p.entry)} · stop {price(p.stop)} · target {price(p.target)}
             </p>
+            <p>
+              <label htmlFor={sharesId}>Shares </label>
+              <input
+                id={sharesId}
+                type="number"
+                min={1}
+                max={p.shares}
+                step={1}
+                value={sharesText}
+                onChange={(e) => setSharesText(e.target.value)}
+                aria-invalid={!sharesValid}
+                style={{ width: "6em" }}
+              />{" "}
+              <span className="muted small">
+                {sharesValid ? `up to ${p.shares} (risk-sized)` : `enter a whole number from 1 to ${p.shares}`}
+              </span>
+            </p>
             <p className="max-loss">
               Max loss if stopped: <strong>{money(loss)}</strong>{" "}
               <span className="muted">
-                ({p.shares} shares × {price(rps, 4)} risk/share)
+                ({shares} shares × {price(rps, 4)} risk/share)
               </span>
             </p>
             <p className="muted small">Paper account, fake money. Slippage can make the real loss larger.</p>
           </div>
           <div className="btn-row">
-            <button ref={confirmRef} className="btn btn-approve" onClick={() => void submit("approve")}>
+            <button ref={confirmRef} className="btn btn-approve" disabled={!sharesValid} onClick={() => void submit("approve")}>
               Confirm approve
             </button>
             <button className="btn" onClick={() => setMode("idle")}>

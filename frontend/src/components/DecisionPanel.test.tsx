@@ -44,6 +44,32 @@ describe("DecisionPanel approve flow", () => {
     expect(await screen.findByText(/Approved\. Status is now APPROVED/)).toBeInTheDocument();
   });
 
+  it("approves fewer shares than proposed and updates the max loss (#27)", async () => {
+    const { user } = setup();
+    approve.mockResolvedValue(detail({ status: "APPROVED", actions: [] }));
+    await user.click(screen.getByRole("button", { name: "Approve…" }));
+    const input = screen.getByLabelText("Shares");
+    await user.clear(input);
+    await user.type(input, "100");
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("BUY 100 AAPL");
+    expect(dialog).toHaveTextContent("$150.00"); // 100 × 1.50
+    await user.click(screen.getByRole("button", { name: "Confirm approve" }));
+    expect(approve).toHaveBeenCalledWith(1, undefined, 100);
+  });
+
+  it("refuses a share count outside 1..proposed", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Approve…" }));
+    const input = screen.getByLabelText("Shares");
+    for (const bad of ["0", "251", "2.5"]) {
+      await user.clear(input);
+      await user.type(input, bad);
+      expect(screen.getByRole("button", { name: "Confirm approve" })).toBeDisabled();
+    }
+    expect(approve).not.toHaveBeenCalled();
+  });
+
   it("cancel closes the confirm step without calling the API", async () => {
     const { user } = setup();
     await user.click(screen.getByRole("button", { name: "Approve…" }));
