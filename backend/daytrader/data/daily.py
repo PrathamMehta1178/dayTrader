@@ -78,3 +78,34 @@ def get_daily_bars(symbol: str, start: date, end: date, use_cache: bool = True) 
         path.parent.mkdir(parents=True, exist_ok=True)
         df.to_parquet(path)
     return df[(df.index >= lo) & (df.index <= hi)].copy()
+
+
+# ---------------------------------------------------------------------------------------------
+# Pre-dev archive (R6b): daily bars from the start of Alpaca's history (2016) up to the last
+# session before the research dev period. Cached in its own folder so it never rewrites the
+# shared dev cache and never contains a row after ARCHIVE_END.
+# ---------------------------------------------------------------------------------------------
+ARCHIVE_START = date(2016, 1, 1)
+ARCHIVE_END = date(2023, 12, 29)
+
+
+def _archive_path(symbol: str) -> Path:
+    from ..config import get_settings
+
+    return get_settings().cache_dir / f"sip_{ADJUSTMENT}_daily_archive" / f"{symbol}.parquet"
+
+
+def get_daily_bars_archive(symbol: str, start: date, end: date, use_cache: bool = True) -> pd.DataFrame:
+    """Daily OHLCV for sessions in [start, end] within [ARCHIVE_START, ARCHIVE_END]."""
+    if end > ARCHIVE_END:
+        raise ValueError(f"The archive ends {ARCHIVE_END}; later data belongs to the dev period or the holdout")
+    path = _archive_path(symbol)
+    if use_cache and path.exists():
+        df = pd.read_parquet(path)
+    else:
+        df = _fetch(symbol, ARCHIVE_START, ARCHIVE_END)
+        df = df[df.index <= pd.Timestamp(ARCHIVE_END, tz=NY)]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path)
+    lo, hi = pd.Timestamp(max(start, ARCHIVE_START), tz=NY), pd.Timestamp(end, tz=NY)
+    return df[(df.index >= lo) & (df.index <= hi)].copy()

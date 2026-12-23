@@ -137,6 +137,12 @@ is today's liquid names).
 | 2026-12-22 | R1 H7 r1-floor-trail (trail by 1R once +1R) | 21,092 | -0.049 [-0.065, -0.033] | -0.011 [-0.026, +0.005] | same as H1 |
 | 2026-12-22 | R1 H8 r1-floor-stale (exit at bar 30 unless +0.5R) | 21,092 | -0.051 [-0.064, -0.037] | -0.009 [-0.022, +0.004] | 1/33 months |
 | 2026-12-22 | R1 r1-adr-full (H2 confirmation, 109 symbols, 3 draws) | 62,260 | -0.043 [-0.055, -0.030] | -0.013 [-0.023, -0.003] | gross -0.010, cost 0.033; 4/33 months; held, but still negative |
+| 2026-12-23 | R6b reproductions: r6-rsi2-long / r6-rsi2moc-long / r6-rsi2moc2-long (re-run unchanged) | 2,307 / 2,210 / 2,220 | +0.057 / +0.072 / +0.060 (same as R6) | +0.046 / +0.041 / +0.039 | identical to R6; now also in bps: net +52 / +63 / +53 bps, cost 10 bps |
+| 2026-12-23 | R6b T1 main cell vs SPY over the same window (r6-rsi2moc-long) | 2,210 | net +63 bps; SPY same window +40 bps, beta 1.24 | beta-adj excess +10.7 bps [-11, +32] (week CI) = -0.000R | 17/33 months excess positive; most of the return is the market |
+| 2026-12-23 | R6b T5 grid rsi<5: open / moc / moc2 | 1,189 / 1,164 / 1,165 | +0.068 / +0.092 / +0.078 | +0.034 / +0.061 / +0.062 | beta-adj excess +20 / +26 / +17 bps, all week CIs include 0 |
+| 2026-12-23 | R6b T5 grid rsi<15: open / moc / moc2 | 3,222 / 3,094 / 3,121 | +0.048 / +0.064 / +0.049 | +0.036 / +0.044 / +0.038 | beta-adj excess -5 / -1 / -4 bps |
+| 2026-12-23 | R6b T2 r6b-idx-moc / r6b-idx-open (SPY, QQQ, IWM, DIA, dev, 20 draws) | 120 / 128 | +0.210 [+0.085, +0.330] / +0.164 [+0.072, +0.259] | +0.160 [+0.030, +0.285] / +0.132 [+0.048, +0.216] | net +65 / +58 bps but SPY same window +63 / +57: excess vs SPY ~0 |
+| 2026-12-23 | R6b T3 r6b-idxhist-rsi5 / 10 / 15 (4 indices, archive 2016-11..2023-12, next open) | 134 / 241 / 342 | +0.013 / +0.007 / +0.024, all CIs include 0 | +0.030 / +0.009 / +0.043, all CIs include 0 | net +15 / +7 / +10 bps (cost 10); rsi10 edge vs random +5.5 bps [-22, +28]; the dev-period index edge does not replicate |
 
 ### R1 summary (stops, exits, timeframe, issue #42)
 - **Wider stops look better in R only because of how R is measured.** In basis points of position value,
@@ -179,3 +185,50 @@ is today's liquid names).
   Survivorship (today's liquid names) and the 2024-26 bull market inflate any long-hold result.
 - Verdict: no strategy meets the success criteria. RSI(2) long + MOC is the only candidate worth more
   work; it was not tuned (one rule set, two execution variants). The holdout was not touched.
+
+### R6b summary (RSI(2) long: real edge or market drift? issue #52)
+Pre-registered in `research/exp_r6b.py` (committed before any run); run with `daytrader research r6b`.
+Every trade is also measured in bps of position value and against SPY over its exact window (bought
+at the same open/close, sold at the same open/close or at the minute of an intraday stop touch),
+with a causal 250-day beta. CIs below are bootstrapped by calendar week (overlapping multi-day
+holds make the per-day bootstrap too narrow).
+
+| test | trades | net R [CI] | gross / cost / net bps | SPY same window | beta-adj excess bps [CI] | excess R | edge vs random-day bps | months + (net / excess) | half-years + (net / excess) |
+|---|---|---|---|---|---|---|---|---|---|
+| T1 main cell r6-rsi2moc-long | 2,210 | +0.072 [+0.031, +0.109] | +73 / 10 / +63 | +40 (beta 1.24) | +10.7 [-11.2, +31.9] | -0.000 [-0.027, +0.025] | +34.5 [-4.1, +70.4] | 23/33 / 17/33 | 5/6 / 4/6 |
+| T2 4 indices, dev, H6 (MOC) | 120 | +0.210 [+0.085, +0.330] | +75 / 10 / +65 | +63 (beta 1.05) | -3.9 [-20.6, +12.9] | -0.016 | +46.5 [+5.4, +85.2] | 25/30 / 17/30 | 6/6 / 3/6 |
+| T3 4 indices, 2016-11..2023-12, rsi<10 (next open) | 241 | +0.007 [-0.090, +0.106] | +17 / 10 / +7 | +16 (beta 1.06) | -8.3 [-22.8, +4.1] | -0.036 | +5.5 [-22.3, +27.8] | 37/60 / 26/60 | 8/15 / 6/15 |
+| T4 S1: weakest third at 2023-12-29 (trailing 12m) | 676 | +0.012 [-0.032, +0.056] | +17 / 10 / +7 | +29 (beta 0.61) | -12.0 [-44.1, +21.8] | -0.018 | +6.9 | 19/33 / 18/33 | 4/6 / 2/6 |
+| T4 S1: strongest third at 2023-12-29 | 728 | +0.128 [+0.067, +0.190] | +145 / 10 / +135 | +44 (beta 1.91) | +52.8 [+2.8, +105.3] | +0.043 | +61.7 | 26/33 / 23/33 | 5/6 / 5/6 |
+| T4 S2: smallest third by 2023 dollar volume | 678 | +0.083 [+0.035, +0.135] | +91 / 10 / +80 | +38 (beta 1.51) | +24.5 [-18.9, +67.8] | +0.021 | +38.6 | 22/33 / 19/33 | 6/6 / 5/6 |
+| T4 S3 (look-ahead): worst third of 2024-26 performers | 522 | -0.040 [-0.094, +0.015] | -12 / 10 / -22 | +35 | -57.6 [-96.5, -17.1] | -0.089 | -17.4 | 16/33 / 13/33 | 2/6 / 1/6 |
+| T4 S3 (look-ahead): best third of 2024-26 performers | 870 | +0.146 [+0.091, +0.200] | +141 / 10 / +131 | +42 | +63.0 [+25.3, +101.9] | +0.066 | +66.9 | 27/33 / 25/33 | 5/6 / 5/6 |
+
+T5 grid (109 names, dev; beta-adjusted excess bps, week CI; none picked):
+
+| RSI(2) < | next-open entry & exit | MOC entry, next-open exit | MOC entry & exit |
+|---|---|---|---|
+| 5 | +0.068R; +19.9 [-14.0, +51.1] | +0.092R; +25.8 [-9.0, +59.8] | +0.078R; +17.2 [-10.7, +46.7] |
+| 10 | +0.057R; +7.4 [-13.1, +29.5] | +0.072R; +10.7 [-11.2, +31.9] | +0.060R; +8.0 [-12.0, +27.4] |
+| 15 | +0.048R; -5.1 [-26.7, +16.0] | +0.064R; -1.2 [-21.6, +18.1] | +0.049R; -3.8 [-21.1, +14.9] |
+
+- **Verdict: drift** (by the pre-registered rules). After subtracting SPY over the same window, the
+  main cell keeps +11 bps a trade (CI -11 to +32), which is 0.000R under equal-risk sizing. All 9
+  grid cells are net positive and smooth (no knife-edge), but none has excess vs SPY with a CI above 0,
+  and the three rsi<15 cells are negative.
+- **The dev-period "edge vs random days" is a market-level bounce, not stock selection.** On the four
+  indices (no survivorship) the rule beat random days by +47 bps in 2024-26, but it matched SPY over
+  the same windows (excess ~0) and it did **not** replicate in 2016-2023: +7 bps net a trade (gross
+  +17, cost 10), +5.5 bps vs random days (CI -22 to +28), 37/60 months. Buying index dips paid in the
+  V-shaped 2024-26 market and roughly nothing in the 7 years before.
+- **Survivorship inflates the stock result:** names that were weakest at the start of the period
+  (a survivorship-free universe would hold more of them) net +7 bps (0.012R) with negative excess;
+  the whole result sits in the period's winners (look-ahead diagnostic S3: -22 bps net in the worst
+  third, +131 bps in the best). Size (2023 dollar volume) does not explain it.
+- Prediction check: T1 came in as predicted (+5..+20 bps, CI including 0); T3 came in below the
+  prediction (+7 vs +15..+40 bps); T5 trade counts and the deeper-pullback ordering were as predicted.
+- Not done: short side / market-neutral long-short (R6 H3 short lost), pre-2024 single stocks (the
+  survivorship bias would be worse there with free data). The holdout was not touched; RSI(2) long
+  does not justify the one-time look. R6b kept as plumbing: bps columns and exit kinds on daily
+  rows, `research/r6b.py` (same-window market adjustment, week-clustered CIs), the pre-dev daily
+  archive (`data.daily.get_daily_bars_archive`, 2016..2023-12-29).

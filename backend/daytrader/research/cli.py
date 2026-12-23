@@ -86,6 +86,22 @@ def run(
 
 
 @app.command()
+def r6b(
+    out: str = typer.Option("", help="Also write the markdown report to this file"),
+) -> None:
+    """R6b (issue #52): run the pre-registered RSI(2) drift tests and print the markdown report."""
+    from pathlib import Path
+
+    from .r6b import run_all
+
+    t0 = time.time()
+    md = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
 def topk(
     name: str = typer.Argument("baseline", help="Experiment whose dataset to use"),
     ks: str = typer.Option("1,3,5", help="Comma-separated daily trade budgets"),
