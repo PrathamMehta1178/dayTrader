@@ -111,13 +111,34 @@ def approve_proposal(
     actor: str = Depends(current_actor),
     s: Session = Depends(get_session),
 ) -> dict:
-    """PROPOSED -> APPROVED. Only changes state; order execution (#28) plugs in through
-    `create_app(on_approved=...)`, which runs after the response with the proposal id.
-    Price re-validation (#27) belongs in front of this transition."""
+    """PROPOSED -> APPROVED, after the price and risk re-check (#27) when the app has a
+    revalidator. A stale price (through the stop, at the target, or more than
+    approve_max_drift_r from entry) moves the proposal to EXPIRED; any other failed check
+    leaves it PROPOSED. Both answer 409 with the reasons, and the check is recorded in
+    trail["revalidation"] and the audit log. Order execution (#28) plugs in through
+    `create_app(on_approved=...)`, which runs after the response with the proposal id."""
     note = body.note if body else None
+    override = body.shares if body else None
     p = _load(s, proposal_id)
+    at = now(request)
+    shares = None
+    reval = request.app.state.revalidator
+    if p.status == P.ProposalStatus.PROPOSED.value and p.expires_at > at:
+        if reval is not None:
+            rv = _revalidate(request, s, p, reval, at, actor, override)
+            shares = rv.shares
+            ok = f"re-check ok: price {rv.price}, {rv.shares} shares"
+            note = f"{note} | {ok}" if note else ok
+        elif override is not None:
+            if override > p.shares:
+                raise HTTPException(409, {
+                    "error": "size_override",
+                    "message": f"size override {override} exceeds the proposed {p.shares} shares",
+                    "status": p.status,
+                })  # fmt: skip
+            shares = override
     try:
-        P.approve(proposal_id, actor, now=now(request), session=s)
+        P.approve(proposal_id, actor, now=at, session=s, shares=shares)
     except ProposalExpired as e:
         s.commit()  # the move to EXPIRED is real; keep it
         s.refresh(p)
@@ -131,6 +152,32 @@ def approve_proposal(
         raise HTTPException(409, {"error": "illegal_transition", "message": str(e), "status": p.status}) from None
     _note_last_event(p, note)
     return _decided(request, s, p, bg)
+
+
+def _revalidate(request: Request, s: Session, p: Proposal, reval, at: datetime, actor: str, override: int | None):
+    """Run the approval re-check; record it; raise 409 (expiring the proposal if the price
+    made the plan stale) unless it passed."""
+    others = s.scalars(
+        select(Proposal.symbol).where(Proposal.status.in_([x.value for x in P.ACTIVE]), Proposal.id != p.id).distinct()
+    ).all()
+    rv = reval(p, at, list(others), override)
+    record = rv.to_dict() | {"actor": actor, "size_override": override}
+    if rv.ok:
+        P.record_check(p.id, "revalidation", record, now=at, session=s)
+        return rv
+    msg = f"approval refused: {rv.message()}"
+    if rv.outcome == "expire":
+        P.record_check(p.id, "revalidation", record, now=at, session=s)
+        P.expire(p.id, msg, actor=actor, now=at, session=s)
+        error = "stale_price"
+    else:
+        P.record_check(p.id, "revalidation", record, actor=actor, note=msg, now=at, session=s)
+        error = "revalidation_failed"
+    s.commit()
+    s.refresh(p)
+    events.publish(events.proposal_event(p, created=False))
+    log.info("event=approval_refused proposal_id=%s outcome=%s reasons=%r", p.id, rv.outcome, rv.reasons)
+    raise HTTPException(409, {"error": error, "message": msg, "status": p.status, "revalidation": rv.to_dict()})
 
 
 @router.post("/{proposal_id}/reject", response_model=ProposalDetail)

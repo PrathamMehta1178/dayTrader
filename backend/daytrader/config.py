@@ -37,6 +37,24 @@ class Settings(BaseSettings):
     engine_model: str = "latest"  # model version for the model gate; "none" disables the gate
     engine_max_drift_r: float = 0.5  # expire a pending proposal once price runs this many R from entry
 
+    # Symbol-level risk checks (#59).
+    risk_block_shorts_under_ssr: bool = True  # SEC Rule 201: block shorts (else only flag them)
+    risk_earnings_day: str = "flag"  # "flag" (pass, noted in the trail) or "block"
+    # CSV with columns symbol,date (YYYY-MM-DD), one row per earnings date. No reliable free
+    # earnings API exists, so dates are maintained by hand; a symbol not in the file is "unknown".
+    earnings_file: Path = BACKEND / "earnings_dates.csv"
+    halt_stale_seconds: float = 300  # no trade for this long during market hours = suspected halt
+
+    # Approval re-validation (#27).
+    approve_max_drift_r: float = 0.25  # refuse (and expire) when price is this many R from entry
+
+    # Paper order execution (#28). Paper account only: there is no setting for real money.
+    execution_enabled: bool = True  # False: approving only changes the proposal status
+    execution_entry_type: str = "limit"  # "limit" at the proposal entry, or "market"
+    execution_time_in_force: str = "day"  # bracket orders allow "day" or "gtc"
+    execution_entry_timeout_minutes: float = 15  # cancel an unfilled entry after this long
+    execution_sync_seconds: float = 5  # how often order status is polled from Alpaca
+
     database_url: str = f"sqlite:///{(BACKEND / 'daytrader.db').as_posix()}"
 
     cache_dir: Path = BACKEND / "data_cache"

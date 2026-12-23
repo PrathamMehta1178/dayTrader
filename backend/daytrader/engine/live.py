@@ -18,9 +18,12 @@ NY = "America/New_York"
 
 
 def paper_account(pending: list[str]):
+    from ..market_status import AlpacaMarketStatus
     from ..risk import account_state_from_alpaca
 
-    return account_state_from_alpaca(pending_proposal_symbols=pending)
+    acct = account_state_from_alpaca(pending_proposal_symbols=pending)
+    acct.market_status = AlpacaMarketStatus()  # shortability, SSR, halts, earnings (#59)
+    return acct
 
 
 def build_live(symbols: list[str], config: EngineConfig | None = None) -> tuple[LiveBarFeed, Engine]:
