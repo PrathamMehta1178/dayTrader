@@ -115,6 +115,58 @@ def topk(
     print_topk(rep, rows, console)
 
 
+@app.command("sp500-download")
+def sp500_download(
+    kind: str = typer.Argument("archive", help="archive (2016-2023 symbol-year files) or dev (2024-01..2026-09 day files)"),
+    per_minute: float = typer.Option(150, help="HTTP requests per minute (Alpaca free plan: 200)"),
+    threads: int = typer.Option(3, help="Concurrent requests"),
+    years: str = typer.Option("", help="Archive years, comma-separated (default 2016-2023)"),
+) -> None:
+    """R8 (#72): resumable bulk minute-bar download for the point-in-time S&P 500."""
+    from .r8_data import download
+
+    ys = [int(y) for y in years.split(",") if y.strip()] or None
+    download(kind, per_minute=per_minute, threads=threads, years=ys, log=lambda m: print(m, flush=True))
+
+
+@app.command("sp500-coverage")
+def sp500_coverage() -> None:
+    """R8 (#72): members per year with Alpaca minute bars (survivorship left in the data)."""
+    from .r8_data import coverage
+
+    df = coverage()
+    print(df.drop(columns="missing_names").to_string(index=False))
+    for _, r in df.iterrows():
+        if r["missing_names"]:
+            print(f"{r['year']} missing: {r['missing_names']}")
+
+
+@app.command("r8-build")
+def r8_build(
+    spec: str = typer.Option("archive", help="archive (2016-01-04..2023-12-29) or confirm (2024-01-02..2026-09-30)"),
+    workers: int = typer.Option(2, help="Processes (keep at 2 on the shared machine)"),
+    symbols: str = typer.Option("", help="Comma-separated subset (default: every member in the period)"),
+) -> None:
+    """R8 (#72): build per-symbol setup + grid rows for the point-in-time S&P 500 (resumable)."""
+    from . import exp_r8
+    from .r8 import build
+    from .universe_sp500 import tickers_between
+
+    sp = exp_r8.ARCHIVE_SPEC if spec == "archive" else exp_r8.CONFIRM_SPEC
+    syms = [x.strip() for x in symbols.split(",") if x.strip()] or tickers_between(sp.start, sp.end)
+    build(sp, syms, workers=workers, log=lambda m: print(m, flush=True))
+
+
+@app.command("r8-report")
+def r8_report(out: str = typer.Option("", help="Also write the markdown report to this file")) -> None:
+    """R8 (#72): run H1-H4 on the built archive dataset (logs every config) and print the report."""
+    from pathlib import Path
+
+    from .exp_r8 import run_all
+
+    t0 = time.time()
+    md = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+
 @app.command()
 def news(
     symbols: str = typer.Option("", help="Comma-separated; defaults to the research universe (+ R8's S&P 500 list if given)"),
