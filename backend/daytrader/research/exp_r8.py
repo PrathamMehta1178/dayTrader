@@ -82,6 +82,16 @@ VERDICT RULES
   passes, STOP and report (no holdout look from R8).
 - "no edge": nothing passes CHECK (expected).
 - H3 "behaviour features add skill" is reported separately (skill is not profit).
+
+RESULTS (2026-12-24, added after the runs; details in docs/RESEARCH.md "R8 summary", tables in
+docs/r8_report.md). 306 configs logged.
+H1: ORB disc -0.054R [-0.069, -0.041], check -0.046R [-0.079, -0.014]; VWAP disc -0.046R, check
+    -0.049R; gross ~0 bps everywhere, cost 3-4 bps; no year, sector or regime cell near the bar.
+H2: check AUC 0.530 / 0.527 / 0.530 (pooled / per-sector / one-hot), rank IC ~+0.037, net R flat
+    by decile; selected trades -0.117 / -0.047 / -0.141R, CIs include 0.
+H3: AUC gain -0.0002 [-0.0008, +0.0006]: behaviour features add no skill.
+H4: every sector's best discovery cell was negative; frozen book on check -0.043R [-0.066, -0.020].
+Verdict by the rules above: NO EDGE. Nothing went to CONFIRM; the holdout was not touched.
 """
 
 from __future__ import annotations

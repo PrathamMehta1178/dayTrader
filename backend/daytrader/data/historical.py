@@ -326,6 +326,23 @@ class ArchiveDownloader:
         symbol-days already cached are skipped. Returns bars written."""
         today = pd.Timestamp.now(tz=NY).date()
         n = 0
+        if len(symbols) < 4:  # a handful of names: one paginated range request each beats per-day requests
+            days = [d for d in days if d < today]
+            for s in symbols:
+                need = [d for d in days if not _cache_path(s, d).exists()]
+                if not need:
+                    continue
+                raw = self._bars([s], pd.Timestamp(datetime.combine(min(need), time(9, 30)), tz=NY),
+                                 pd.Timestamp(datetime.combine(max(need), time(16, 0)), tz=NY), asof)
+                f = _raw_to_frame(raw.get(s, []))
+                by_day = {d: g for d, g in f.groupby(f.index.date)} if not f.empty else {}
+                for d in need:
+                    p = _cache_path(s, d)
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    g = by_day.get(d, f.iloc[0:0])
+                    g.to_parquet(p)
+                    n += len(g)
+            return n
         for d in days:
             if d >= today:
                 continue

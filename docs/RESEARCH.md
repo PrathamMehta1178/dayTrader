@@ -250,3 +250,58 @@ Committed before any R8 dataset was built; the full text, with predictions, is i
 - **Bar:** the usual success criteria on check (net >= +0.10R, CI > 0, >= 300 trades, 2/3 months,
   3 of 4 half-years, net bps > 0) **and** a Bonferroni lower bound > 0 over N = 351 pre-counted looks
   (z = 3.80). Prediction: nothing passes.
+
+| date | experiment | trades | net avg R (95% CI) | vs baseline | notes |
+|---|---|---|---|---|---|
+| 2026-12-24 | R8 H1 ORB + cost floor, point-in-time S&P 500, discovery 2016-21 / check 2022-23 | 105,008 / 35,131 | -0.054 [-0.069, -0.041] / -0.046 [-0.079, -0.014] | -0.007 / -0.013 | bps -1.4/3.9/-5.3 and -0.1/4.0/-4.1; 10/72 and 4/24 months |
+| 2026-12-24 | R8 H1 VWAP + cost floor, same | 538,110 / 197,693 | -0.046 [-0.054, -0.038] / -0.049 [-0.067, -0.031] | +0.000 / +0.003 | bps -0.1/3.4/-3.5 and -0.8/3.2/-4.0; 5/72 and 2/24 months |
+| 2026-12-24 | R8 H2a/b/c net-R LightGBM (pooled / per sector / + sector one-hot), trained 2016-21, check 2022-23 | 3,469 / 6,250 / 3,008 selected | -0.117 / -0.047 / -0.141, all CIs include 0 | | check AUC 0.530 / 0.527 / 0.530, rank IC +0.037; net R flat across deciles |
+| 2026-12-24 | R8 H3 H2a + per-stock behaviour features | 3,184 selected | -0.136 [-0.295, +0.029] | | AUC gain -0.0002 [-0.0008, +0.0006]: no added skill |
+| 2026-12-24 | R8 H4 per-sector ORB grid (297 cells), frozen book on check | 54,634 | -0.043 [-0.066, -0.020] | | every sector's best discovery cell was already negative (-0.022 to -0.045R) |
+
+### R8 summary (full S&P 500, 2016-2026 minute data, per-sector models, issue #72)
+Pre-registered in `research/exp_r8.py` (committed before any dataset was built); full tables in
+`docs/r8_report.md`. Universe: point-in-time S&P 500 (814 membership intervals, ~505 names a day),
+a setup counts only on days its stock was a member. Data: 393M split-adjusted SIP minute bars,
+2016-01-04..2023-12-29, in a new symbol-year archive (7.5 GB); bars exist for 4,244 of 4,246
+member-years (missing: BCR 2018 for 1 day, SCG 2019) and 97-99.6% of member-days have >= 200
+minute bars (the gaps are high-priced thin names such as AZO, MTD, NVR), so survivorship is
+essentially gone. 306 configs logged in `docs/experiments.csv`; Bonferroni bar over N = 351 looks (z = 3.80).
+
+| hypothesis (check 2022-23 unless noted) | trades | net R [95% CI] | Bonferroni lower | bps gross / cost / net | months + | half-years + | skill | configs |
+|---|---|---|---|---|---|---|---|---|
+| H1 ORB (discovery 2016-21) | 105,008 | -0.054 [-0.069, -0.041] | -0.081 | -1.4 / 3.9 / -5.3 | 10/72 | 0/12 | edge vs random -0.007 | 1 |
+| H1 ORB | 35,131 | -0.046 [-0.079, -0.014] | -0.110 | -0.1 / 4.0 / -4.1 | 4/24 | 0/4 | edge -0.013 [-0.041, +0.016] | 1 (+18 subgroups) |
+| H1 VWAP (discovery) | 538,110 | -0.046 [-0.054, -0.038] | -0.062 | -0.1 / 3.4 / -3.5 | 5/72 | 0/12 | edge +0.000 | 1 |
+| H1 VWAP | 197,693 | -0.049 [-0.067, -0.031] | -0.084 | -0.8 / 3.2 / -4.0 | 2/24 | 0/4 | edge +0.003 [-0.013, +0.019] | 1 (+18 subgroups) |
+| H2a pooled model, selected | 3,469 | -0.117 [-0.277, +0.049] | -0.434 | -5.8 / 3.0 / -8.8 | 9/22 | 1/4 | AUC 0.530, IC +0.037 | 1 |
+| H2b per-sector models, selected | 6,250 | -0.047 [-0.114, +0.010] | -0.168 | +0.1 / 3.2 / -3.1 | 11/24 | 1/4 | AUC 0.527, IC +0.035 | 1 |
+| H2c pooled + sector one-hot, selected | 3,008 | -0.141 [-0.330, +0.040] | -0.493 | -8.0 / 3.0 / -10.9 | 8/23 | 1/4 | AUC 0.530, IC +0.037 | 1 |
+| H3 pooled + behaviour features, selected | 3,184 | -0.136 [-0.295, +0.029] | -0.462 | -7.1 / 3.0 / -10.0 | 10/20 | 1/4 | AUC 0.530 (gain -0.0002 [-0.0008, +0.0006]) | 1 |
+| H4 per-sector ORB grid, frozen book | 54,634 | -0.043 [-0.066, -0.020] | -0.087 | -0.5 / 3.6 / -4.1 | 2/24 | 0/4 | | 297 cells + 1 |
+
+- **Verdict: no edge.** Nothing passes the pre-registered check rule, so nothing went to confirmation
+  (the dev period was not used for R8 results) and the holdout was not touched.
+- **More data and the full S&P 500 changed nothing.** ORB and VWAP lose the same -0.04 to -0.05R a trade
+  (-4 to -5 bps) over 8 years and ~880k setups as they did on 109 names in 2024-26: gross is about 0
+  bps in every year, sector and regime, and costs (3-4 bps) are the loss. No year was positive.
+- **Sectors are noise.** Every sector is negative for both strategies on discovery. The one positive
+  check cell (ORB in Utilities, +0.022R, CI -0.050..+0.097) was -0.040R on discovery; it is the
+  sign-flipping a null result produces, and nowhere near the Bonferroni bar.
+- **Per-sector tuning found nothing to tune.** In all 11 sectors even the best of 27 ORB cells was
+  negative on discovery (-0.022 to -0.045R); the frozen picks favour short 5-minute ranges and 1.5R
+  targets (smaller losses, not gains) and lose -0.043R on check.
+- **Models rank wins, not money.** All four models reach check AUC ~0.53 (rank IC +0.037), better than
+  R4/R7, but net R is flat across score deciles: they predict which trades win slightly more often,
+  not which earn more after costs. Per-sector models and sector features add nothing; the per-stock
+  behaviour features (own ORB follow-through, range, beta, gap fill, own past net R) add exactly zero
+  out-of-sample AUC. The discovery-picked threshold (top 10%) selects only ~1.5% of check setups and
+  those lose more.
+- Prediction check: H1, H2, H3 and the H4 check result came in as predicted. Wrong: H4 discovery winners
+  were not even positive in discovery (predicted positive from selection bias), and H1 ORB on
+  discovery was slightly worse than predicted (-0.054 vs -0.02..-0.05).
+- Kept as plumbing: point-in-time S&P 500 membership + sectors (`research/universe_sp500.py`), the
+  2016-2023 minute archive and a resumable rate-limited bulk downloader (`data/historical.py`,
+  `research sp500-download`), the full S&P 500 in the dev cache, `FastLabeler` (identical to the
+  reference labels, ~50x faster), causal behaviour features. Next: the industry-style round
+  (cross-sectional residual signals on a fixed clock, intraday and multi-day) can reuse all of it.
