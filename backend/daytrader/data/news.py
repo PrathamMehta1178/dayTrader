@@ -251,25 +251,31 @@ def news_before(df: pd.DataFrame, decision: pd.Timestamp, lookback: pd.Timedelta
 # ---------------------------------------------------------------------------------------------
 # Earnings-headline flag (conservative keyword rule)
 # ---------------------------------------------------------------------------------------------
+# v3 (2026-12-24), chosen before any R9 experiment ran. Hand-labelled random samples of 50 flagged
+# headlines (fresh sample each time, PR #73): v1 (any "earnings"/"EPS"/"forecast" mention) 33/50,
+# misses = release-date / call announcements and analyst notes; v2 (company reports results or
+# changes guidance, no scheduling / analyst language) 40/50, misses = clinical-trial and meeting
+# "results", macro outlooks; v3 also requires financial / quarterly results and excludes those:
+# 42/50 on a third fresh sample (misses: 2 release-timing notices, 2 third-party outlooks, 2 other
+# companies mis-tagged with the symbol by the feed, 2 segment / sector items). Not tuned further.
 EARNINGS_PATTERNS = [
-    r"\bearnings\b",
-    r"\bEPS\b",
-    r"\bQ[1-4]\s*(?:20\d\d\s*|FY\d\d\s*)?(?:results|earnings|revenue|sales|profit|loss)\b",
-    r"\b(?:first|second|third|fourth)[- ]quarter\s+(?:20\d\d\s+)?(?:results|earnings|revenue|sales|profit|loss)\b",
-    r"\bquarterly\s+(?:results|earnings|revenue|sales|profit|loss)\b",
-    r"\breports?\b.{0,60}\bquarter\b",
-    r"\b(?:raises|lowers|cuts|reaffirms|reiterates|maintains|boosts|issues|withdraws|narrows|initiates)\b.{0,40}\b(?:guidance|outlook|forecast)\b",
-    r"\b(?:guidance|outlook|forecast)\s+(?:raised|lowered|cut|reaffirmed|reiterated|maintained|boosted|withdrawn|narrowed)\b",
-    r"\b(?:FY|full[- ]year|fiscal[- ]year|annual)\s*(?:20\d\d\s*)?(?:guidance|outlook)\b",
-    r"\b(?:beats?|miss(?:es)?|tops?)\b.{0,30}\b(?:estimates|expectations|consensus)\b",
+    r"\b(?:reports?|posts?|announces?|delivers?)\b.{0,80}\b(?:(?:financial|quarter|quarterly|earnings|year) results|(?:Q[1-4]|20\d\d) results|earnings|eps)\b",
+    r"\breports?\b.{0,60}\b(?:quarter|Q[1-4])\b.{0,30}\b(?:revenue|sales|profit|loss|income)\b",
+    r"\b(?:Q[1-4]|(?:first|second|third|fourth)[- ]quarter)\b.{0,30}\b(?:earnings|results|eps)\b.{0,20}\b(?:beat|miss|top|surpass|fall|rise|jump|drop|decline|mixed|strong|weak|record)",
+    r"\bearnings (?:beat|miss|top|surpass|fall short)",
+    r"\b(?:beats?|miss(?:es)?|tops?)\b.{0,40}\b(?:estimates|expectations|consensus)\b",
+    r"\b(?:raises|lowers|cuts|reaffirms|reiterates|maintains|boosts|issues|withdraws|narrows|updates|initiates)\b.{0,40}\b(?:guidance|outlook)\b",
+    r"\b(?:raises|lowers|cuts|reaffirms|reiterates|maintains|boosts|withdraws)\b.{0,30}\b(?:revenue|sales|profit|earnings) (?:forecast|outlook|guidance)\b",
+    r"\bforecasts?\b.{0,20}\b(?:Q[1-4] )?(?:revenue|sales|profit|earnings)\b.{0,30}\b(?:above|below|ahead|short)\b",
 ]
-# Phrases that contain an earnings keyword but are not about the company's own results.
+# Scheduling, previews and third-party (analyst / investor) language: not the company's own results.
 EARNINGS_EXCLUDE = [
-    r"\bearnings (?:call )?(?:date|calendar|preview|schedule)\b",
-    r"\bahead of (?:its |their )?earnings\b",
-    r"\bto (?:report|announce|release) .{0,40}(?:results|earnings)\b",
-    r"\b(?:will|to) (?:host|hold) .{0,40}(?:call|webcast)\b",
+    r"\b(?:release date|sets? date|schedules?|scheduled|conference call|webcast|presentation|to report|to announce|"
+    r"will (?:report|announce|release|host)|to release|ahead of|preview|what to expect|date for)\b",
+    r"\b(?:analysts?|price targets?|strategists?|projects?|projected|revises|rating|upgrades?|downgrades?|"
+    r"initiates coverage|estimates? (?:for|on)|eps estimate|position|stake)\b",
     r"\bFDA guidance\b",
+    r"\b(?:phase \d|phase [iv]+|trial|study|survey|pilot|meeting|vote|precious metals|gold|oil price|market outlook)\b",
 ]
 _INC = re.compile("|".join(EARNINGS_PATTERNS), re.IGNORECASE)
 _EXC = re.compile("|".join(EARNINGS_EXCLUDE), re.IGNORECASE)

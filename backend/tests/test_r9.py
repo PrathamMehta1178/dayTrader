@@ -95,7 +95,9 @@ def test_catalyst_windows_are_causal():
 @pytest.mark.parametrize("h", [
     "Apple Q3 Earnings Beat Estimates",
     "JPMorgan Reports Second-Quarter 2026 Results",
-    "Nike Q4 Revenue Falls 8%",
+    "Nike Reports Q4 Revenue Decline of 8%",
+    "Tesla Reports Mixed Q1 2026 Results",
+    "Snowflake Reports Earnings Beat and Raises Revenue Forecast",
     "Microsoft Raises Full-Year Guidance",
     "Tesla EPS Misses Consensus",
     "Delta Reports Record Quarter Revenue",
@@ -112,6 +114,14 @@ def test_earnings_flag_positives(h):
     "Amazon Will Host Q2 Conference Call",
     "Boeing Names New CFO",
     "FDA guidance on biosimilars",
+    "Microsoft Announces Fiscal Year 2026 Fourth-Quarter Earnings Release Date",
+    "Multiple Analysts Adjust Price Targets on Lululemon Following Q1 Earnings",
+    "Goldman Sachs Lowers Year-End Gold Price Forecast to $4,900",
+    "Bank of America Revises Nike Fiscal Year 2026 EPS Estimate",
+    "Glenview Capital Rebalances CVS Health Position Following Strong Q1 Results",
+    "Eli Lilly Announces Positive Phase 3 Results for Retatrutide",
+    "Gilead Sciences to Release First Quarter 2026 Financial Results on May 7, 2026",
+    "JPMorgan Chase Updates Precious Metals Market Outlook",
     "",
 ])
 def test_earnings_flag_negatives(h):
