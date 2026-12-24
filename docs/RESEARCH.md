@@ -232,3 +232,21 @@ T5 grid (109 names, dev; beta-adjusted excess bps, week CI; none picked):
   does not justify the one-time look. R6b kept as plumbing: bps columns and exit kinds on daily
   rows, `research/r6b.py` (same-window market adjustment, week-clustered CIs), the pre-dev daily
   archive (`data.daily.get_daily_bars_archive`, 2016..2023-12-29).
+
+### R8 pre-registration (full S&P 500, 2016-2026 minute data, per-sector models, issue #72)
+Committed before any R8 dataset was built; the full text, with predictions, is in
+`backend/daytrader/research/exp_r8.py`. Summary:
+- **Universe:** point-in-time S&P 500 (`research/universe_sp500.py`, `backend/research_sp500_history.csv`
+  from public constituents history; ~505 members a day). A setup counts only on days its stock was a member.
+- **Periods:** discovery 2016-01-04..2021-12-31 (design, tuning, training), check 2022-01-03..2023-12-29
+  (one frozen look), confirmation = the dev period 2024-01-02..2026-09-30 (only for configs that pass
+  check), holdout never loaded.
+- **H1** ORB and VWAP reversion with the R1 cost-floor stops, by year, sector, SPY trend and SPY vol tercile.
+- **H2** net-R LightGBM trained on discovery, scored on check: pooled / per sector / pooled + sector one-hot.
+- **H3** H2 pooled + causal per-stock behaviour features (trailing 120-session ORB follow-through,
+  median range, beta, gap-fill rate; trailing own-setup net R). Skill = AUC gain >= 0.01 with CI > 0.
+- **H4** per-sector ORB grid (OR 5/15/30 x rel-vol 1.2/1.5/2.0 x 1.5R/2R/3R = 27 cells x 11 sectors),
+  best cell per sector frozen on discovery, pooled book tested on check.
+- **Bar:** the usual success criteria on check (net >= +0.10R, CI > 0, >= 300 trades, 2/3 months,
+  3 of 4 half-years, net bps > 0) **and** a Bonferroni lower bound > 0 over N = 351 pre-counted looks
+  (z = 3.80). Prediction: nothing passes.

@@ -1,0 +1,820 @@
+# Point-in-time S&P 500 membership intervals with GICS sector (R8, issue #72).
+# Membership: https://raw.githubusercontent.com/fja05680/sp500/master/S%26P%20500%20Ticker%20Intervals.csv
+# Sectors: https://github.com/datasets/s-and-p-500-companies/commits/main/data/constituents.csv (one snapshot per month); latest snapshot listing the ticker, mapped to today's 11 sectors.
+# A ticker is a member on day d when start_date <= d < end_date (end_date empty = still a member).
+# Intervals ending before 2015-01-01 are dropped. Built by research/universe_sp500.py::build_history.
+ticker,company,start_date,end_date,sector,sector_source
+A,Agilent Technologies,2000-06-05,,Health Care,snapshot 2026-12
+AA,Alcoa Inc.,1996-01-02,2016-11-01,Materials,snapshot 2016-07
+AAL,American Airlines Group,2015-03-23,2024-09-23,Industrials,snapshot 2024-08
+AAP,Advance Auto Parts,2015-07-09,2023-08-25,Consumer Discretionary,snapshot 2023-07
+AAPL,Apple Inc.,1996-01-02,,Information Technology,snapshot 2026-12
+ABBV,AbbVie,2013-01-02,,Health Care,snapshot 2026-12
+ABC,AmerisourceBergen,2001-08-30,2023-08-30,Health Care,snapshot 2023-08
+ABMD,Abiomed,2018-05-31,2022-12-22,Health Care,snapshot 2021-10
+ABNB,Airbnb,2023-09-18,,Consumer Discretionary,snapshot 2026-12
+ABT,Abbott Laboratories,1996-01-02,,Health Care,snapshot 2026-12
+ACE,ACE Limited,2010-07-15,2016-01-15,Financials,snapshot 2015-09
+ACGL,Arch Capital Group,2022-11-01,,Financials,snapshot 2026-12
+ACN,Accenture,2011-07-06,,Information Technology,snapshot 2026-12
+ACT,Actavis,2013-01-24,2015-06-15,Health Care,snapshot 2015-07
+ADBE,Adobe Systems,1997-05-06,,Information Technology,snapshot 2026-12
+ADI,Analog Devices,1999-10-12,,Information Technology,snapshot 2026-12
+ADM,Archer Daniels Midland,1996-01-02,,Consumer Staples,snapshot 2026-12
+ADP,Automatic Data Processing,1996-01-02,,Industrials,snapshot 2026-12
+ADS,Alliance Data Systems,2013-12-23,2020-06-22,Information Technology,snapshot 2020-05
+ADSK,Autodesk,1996-01-02,,Information Technology,snapshot 2026-12
+ADT,The ADT Corporation,2012-10-01,2016-05-03,Industrials,snapshot 2016-02
+AEE,Ameren,1998-01-02,,Utilities,snapshot 2026-12
+AEP,American Electric Power,1996-01-02,,Utilities,snapshot 2026-12
+AES,AES Corporation,1998-10-02,2026-12-02,Utilities,snapshot 2026-11
+AET,Aetna,1996-01-02,2018-12-03,Health Care,snapshot 2018-04
+AFL,AFLAC,1999-05-28,,Financials,snapshot 2026-12
+AGN,Allergan Inc.,1996-01-02,2015-03-23,Health Care,snapshot 2018-04
+AGN,Allergan plc,2015-06-15,2020-05-12,Health Care,snapshot 2018-04
+AIG,American International Group,1996-01-02,,Financials,snapshot 2026-12
+AIV,Apartment Investment and Management,2003-03-14,2020-12-21,Real Estate,snapshot 2020-08
+AIZ,Assurant,2007-04-10,,Financials,snapshot 2026-12
+AJG,Arthur J. Gallagher & Co.,2016-05-31,,Financials,snapshot 2026-12
+AKAM,Akamai Technologies,2007-07-12,,Information Technology,snapshot 2026-12
+ALB,Albemarle,2016-07-01,,Materials,snapshot 2026-12
+ALGN,Align Technology,2017-06-19,,Health Care,snapshot 2026-12
+ALK,Alaska Air Group,2016-05-13,2023-12-18,Industrials,snapshot 2023-11
+ALL,Allstate,1996-01-02,,Financials,snapshot 2026-12
+ALLE,Allegion,2013-12-02,,Industrials,snapshot 2026-12
+ALTR,Altera,2000-04-18,2015-12-29,Information Technology,snapshot 2015-09
+ALXN,Alexion Pharmaceuticals,2012-05-25,2021-07-21,Health Care,snapshot 2021-06
+AMAT,Applied Materials,1996-01-02,,Information Technology,snapshot 2026-12
+AMCR,Amcor,2019-06-11,,Materials,snapshot 2026-12
+AMD,Advanced Micro Devices,2017-03-20,,Information Technology,snapshot 2026-12
+AME,Ametek,2013-09-23,,Industrials,snapshot 2026-12
+AMG,Affiliated Managers Group,2014-07-01,2019-12-23,Financials,snapshot 2018-04
+AMGN,Amgen,1996-01-02,,Health Care,snapshot 2026-12
+AMP,Ameriprise Financial,2005-10-03,,Financials,snapshot 2026-12
+AMT,American Tower,2007-11-19,,Real Estate,snapshot 2026-12
+AMTM,Amentum,2024-09-30,2024-12-23,Industrials,snapshot 2024-11
+AMZN,Amazon.com,2005-11-21,,Consumer Discretionary,snapshot 2026-12
+AN,AutoNation,2003-02-24,2017-08-08,Consumer Discretionary,snapshot 2017-03
+ANDV,Andeavor,2017-08-01,2018-10-01,Energy,snapshot 2018-04
+ANET,Arista Networks,2018-08-28,,Information Technology,snapshot 2026-12
+ANSS,ANSYS,2017-06-19,2025-07-18,Information Technology,snapshot 2025-05
+ANTM,Anthem,2014-12-03,2022-06-28,Health Care,snapshot 2021-10
+AON,Aon Corporation,2009-12-01,,Financials,snapshot 2026-12
+AOS,A. O. Smith,2017-07-26,,Industrials,snapshot 2026-12
+APA,Apache,1997-07-28,,Energy,snapshot 2026-12
+APC,Anadarko Petroleum,1997-07-28,2019-08-09,Energy,snapshot 2018-04
+APD,Air Products,1996-01-02,,Materials,snapshot 2026-12
+APH,Amphenol,2008-09-30,,Information Technology,snapshot 2026-12
+APO,Apollo Global Management,2024-12-23,,Financials,snapshot 2026-12
+APP,AppLovin,2025-09-22,,Communication Services,snapshot 2026-12
+APTV,Aptiv,2017-12-05,,Consumer Discretionary,snapshot 2026-12
+ARE,Alexandria Real Estate Equities,2017-03-20,2026-12-21,Real Estate,snapshot 2026-11
+ARES,Ares Management,2025-12-11,,Financials,snapshot 2026-12
+ARG,Airgas,2009-09-09,2016-05-23,Materials,snapshot 2016-02
+ARNC,Arconic,2016-11-01,2020-04-01,Industrials,snapshot 2018-04
+ATI,Allegheny Technologies,1999-11-29,2015-07-02,Materials,snapshot 2015-09
+ATO,Atmos Energy,2019-02-15,,Utilities,snapshot 2026-12
+ATVI,Activision Blizzard,2015-08-31,2023-10-18,Communication Services,snapshot 2023-09
+AVB,AvalonBay Communities,2007-01-10,2026-08-18,Real Estate,snapshot 2026-07
+AVGO,Avago Technologies,2014-05-08,,Information Technology,snapshot 2026-12
+AVP,Avon Products,1996-01-02,2015-03-23,Consumer Staples,snapshot 2015-07
+AVY,Avery Dennison,1996-01-02,,Materials,snapshot 2026-12
+AWK,American Water Works,2016-03-04,,Utilities,snapshot 2026-12
+AXON,Axon Enterprise,2023-05-04,,Industrials,snapshot 2026-12
+AXP,American Express,1996-01-02,,Financials,snapshot 2026-12
+AYI,Acuity Brands,2016-05-03,2018-06-18,Industrials,snapshot 2018-04
+AZO,AutoZone,1997-01-02,,Consumer Discretionary,snapshot 2026-12
+BA,Boeing,1996-01-02,,Industrials,snapshot 2026-12
+BAC,Bank of America,1996-01-02,,Financials,snapshot 2026-12
+BALL,Ball Corporation,2022-05-10,,Materials,snapshot 2026-12
+BAX,Baxter International,1996-01-02,,Health Care,snapshot 2026-12
+BBBY,Bed Bath & Beyond,1999-10-01,2017-07-26,Consumer Discretionary,snapshot 2017-03
+BBT,BB&T Corporation,1999-01-13,2019-12-09,Financials,snapshot 2018-04
+BBWI,Bath & Body Works,2021-08-03,2024-10-01,Consumer Discretionary,snapshot 2024-09
+BBY,Best Buy,1999-06-30,,Consumer Discretionary,snapshot 2026-12
+BCR,CR Bard,1996-01-02,2018-01-03,Health Care,snapshot 2017-03
+BDX,Becton Dickinson,1996-01-02,,Health Care,snapshot 2026-12
+BE,Bloom Energy,2026-09-21,,Industrials,snapshot 2026-12
+BEN,Franklin Resources,1998-04-29,,Financials,snapshot 2026-12
+BF.B,Brown–Forman,1996-01-02,,Consumer Staples,snapshot 2026-12
+BG,Bunge Global,2023-03-15,,Consumer Staples,snapshot 2026-12
+BHF,Brighthouse Financial,2017-08-07,2019-04-02,Financials,snapshot 2018-04
+BHGE,Baker Hughes a GE Company,2017-07-05,2019-10-18,Energy,snapshot 2018-04
+BHI,Baker Hughes,1996-01-02,2017-07-05,Energy,snapshot 2017-03
+BIIB,Biogen Idec,2003-11-13,,Health Care,snapshot 2026-12
+BIO,Bio-Rad Laboratories,2020-06-22,2024-09-23,Health Care,snapshot 2024-08
+BK,BNY,1996-01-02,2026-05-21,Financials,snapshot 2026-04
+BKNG,Booking Holdings,2018-02-27,,Consumer Discretionary,snapshot 2026-12
+BKR,Baker Hughes,2019-10-18,,Energy,snapshot 2026-12
+BLDR,Builders FirstSource,2023-12-18,2026-09-21,Industrials,snapshot 2026-08
+BLK,BlackRock,2011-04-04,,Financials,snapshot 2026-12
+BLL,Ball Corporation,1996-01-02,2022-05-10,Materials,snapshot 2021-10
+BMS,Bemis,2019-06-07,2019-06-11,Materials,snapshot 2015-07
+BMY,Bristol Myers Squibb,1996-01-02,,Health Care,snapshot 2026-12
+BNY,BNY,2026-05-21,,Financials,snapshot 2026-12
+BR,Broadridge Financial Solutions,2018-06-18,,Industrials,snapshot 2026-12
+BRCM,Broadcom,2000-07-03,2016-02-01,Information Technology,snapshot 2015-09
+BRK.B,Berkshire Hathaway,2010-02-16,,Financials,snapshot 2026-12
+BRO,Brown & Brown,2021-09-20,,Financials,snapshot 2026-12
+BSX,Boston Scientific,1996-01-02,,Health Care,snapshot 2026-12
+BWA,BorgWarner,2011-12-19,2025-03-24,Consumer Discretionary,snapshot 2024-12
+BX,Blackstone,2023-09-18,,Financials,snapshot 2026-12
+BXLT,Baxalta,2015-07-01,2016-06-03,Health Care,snapshot 2016-02
+BXP,Boston Properties,2006-04-03,,Real Estate,snapshot 2026-12
+C,Citigroup,1998-12-04,,Financials,snapshot 2026-12
+CA,CA Technologies,1996-01-02,2018-11-06,Information Technology,snapshot 2018-04
+CAG,Conagra Brands,1996-01-02,2026-06-30,Consumer Staples,snapshot 2026-06
+CAH,Cardinal Health,1997-05-27,,Health Care,snapshot 2026-12
+CAM,Cameron International,2008-01-29,2016-04-04,Energy,snapshot 2016-02
+CARR,Carrier,2020-04-03,,Industrials,snapshot 2026-12
+CASY,Casey's,2026-04-09,,Consumer Staples,snapshot 2026-12
+CAT,Caterpillar Inc.,1996-01-02,,Industrials,snapshot 2026-12
+CB,Chubb Limited,1996-01-02,,Financials,snapshot 2026-12
+CBG,CB Richard Ellis Group,2006-11-10,2018-03-19,Real Estate,snapshot 2017-03
+CBOE,CBOE Holdings,2017-03-01,,Financials,snapshot 2026-12
+CBRE,CBRE Group,2018-03-19,,Real Estate,snapshot 2026-12
+CBS,CBS Corporation,2006-01-03,2019-12-05,Consumer Discretionary,snapshot 2018-04
+CCE,Coca-Cola Enterprises,1998-10-08,2016-05-31,Consumer Staples,snapshot 2016-02
+CCI,Crown Castle International,2012-03-14,,Real Estate,snapshot 2026-12
+CCL,Carnival,1998-12-22,,Consumer Discretionary,snapshot 2026-12
+CDAY,Ceridian,2021-09-20,2024-02-01,Industrials,snapshot 2024-01
+CDNS,Cadence Design Systems,2017-09-18,,Information Technology,snapshot 2026-12
+CDW,CDW,2019-09-23,,Information Technology,snapshot 2026-12
+CE,Celanese,2018-12-24,2025-03-24,Materials,snapshot 2024-12
+CEG,Constellation Energy,2022-02-02,,Utilities,snapshot 2026-12
+CELG,Celgene,2006-11-06,2019-11-21,Health Care,snapshot 2018-04
+CERN,Cerner,2010-04-30,2022-06-08,Health Care,snapshot 2021-10
+CF,CF Industries,2008-08-27,,Materials,snapshot 2026-12
+CFG,Citizens Financial Group,2016-02-01,,Financials,snapshot 2026-12
+CFN,CareFusion,2009-09-01,2015-03-18,Health Care,snapshot 2015-07
+CHD,Church & Dwight,2015-12-29,,Consumer Staples,snapshot 2026-12
+CHK,Chesapeake Energy,2006-03-03,2018-03-19,Energy,snapshot 2017-03
+CHRW,C.H. Robinson Worldwide,2007-03-02,,Industrials,snapshot 2026-12
+CHTR,Charter Communications,2016-09-08,,Communication Services,snapshot 2026-12
+CI,Cigna,1996-01-02,,Health Care,snapshot 2026-12
+CIEN,Ciena,2026-02-09,,Information Technology,snapshot 2026-12
+CINF,Cincinnati Financial,1997-12-18,,Financials,snapshot 2026-12
+CL,Colgate-Palmolive,1996-01-02,,Consumer Staples,snapshot 2026-12
+CLX,Clorox,1996-01-02,,Consumer Staples,snapshot 2026-12
+CMA,Comerica,1996-01-02,2024-06-24,Financials,snapshot 2024-05
+CMCSA,Comcast,2002-11-19,,Communication Services,snapshot 2026-12
+CMCSK,Comcast (Class A Special),2015-09-21,2015-12-14,Communication Services,manual
+CME,Chicago Mercantile Exchange Holdings,2006-08-11,,Financials,snapshot 2026-12
+CMG,Chipotle Mexican Grill,2011-04-28,,Consumer Discretionary,snapshot 2026-12
+CMI,Cummins,2003-12-11,,Industrials,snapshot 2026-12
+CMS,CMS Energy,1999-05-03,,Utilities,snapshot 2026-12
+CNC,Centene,2016-03-30,,Health Care,snapshot 2026-12
+CNP,CenterPoint Energy,2002-10-01,,Utilities,snapshot 2026-12
+CNX,CONSOL Energy,2006-06-28,2016-03-04,Energy,snapshot 2016-02
+COF,Capital One Financial,1998-07-01,,Financials,snapshot 2026-12
+COG,Cabot Oil & Gas,2008-06-23,2021-10-04,Energy,snapshot 2021-09
+COH,Coach,2004-09-01,2017-10-31,Consumer Discretionary,snapshot 2017-03
+COHR,Coherent Corp.,2026-03-23,,Information Technology,snapshot 2026-12
+COIN,Coinbase,2025-05-19,,Financials,snapshot 2026-12
+COL,Rockwell Collins,2001-07-02,2018-12-03,Industrials,snapshot 2018-04
+COO,The Cooper Companies,2016-09-23,,Health Care,snapshot 2026-12
+COP,ConocoPhillips,2002-09-03,,Energy,snapshot 2026-12
+COR,Cencora,2023-08-30,,Health Care,snapshot 2026-12
+COST,Costco Companies,1997-01-29,,Consumer Staples,snapshot 2026-12
+COTY,Coty,2016-10-03,2020-09-21,Consumer Staples,snapshot 2020-08
+COV,Covidien,2011-03-01,2015-01-27,Health Care,snapshot 2015-07
+CPAY,Corpay,2024-03-25,,Financials,snapshot 2026-12
+CPB,Campbell's,1996-01-02,2026-06-22,Consumer Staples,snapshot 2026-05
+CPGX,Columbia Pipeline Group,2015-07-02,2016-07-06,Energy,snapshot 2016-06
+CPRI,Capri Holdings,2019-01-02,2020-05-12,Consumer Discretionary,manual
+CPRT,Copart,2018-07-02,,Industrials,snapshot 2026-12
+CPT,Camden Property Trust,2022-04-04,,Real Estate,snapshot 2026-12
+CRH,CRH,2025-12-22,,Materials,snapshot 2026-12
+CRL,Charles River Laboratories,2021-05-14,,Health Care,snapshot 2026-12
+CRM,Salesforce,2008-09-15,,Information Technology,snapshot 2026-12
+CRWD,CrowdStrike,2024-06-24,,Information Technology,snapshot 2026-12
+CSC,Computer Sciences,1996-01-02,2015-12-01,Information Technology,snapshot 2015-09
+CSCO,Cisco,1996-01-02,,Information Technology,snapshot 2026-12
+CSGP,CoStar Group,2022-09-19,,Real Estate,snapshot 2026-12
+CSRA,CSRA,2015-11-30,2018-04-04,Information Technology,snapshot 2018-04
+CSX,CSX Corporation,1996-01-02,,Industrials,snapshot 2026-12
+CTAS,Cintas,2001-03-01,,Industrials,snapshot 2026-12
+CTL,CenturyTel,1999-03-25,2020-09-18,Communication Services,snapshot 2020-08
+CTLT,Catalent,2020-09-21,2024-12-23,Health Care,snapshot 2024-11
+CTRA,Coterra Energy,2021-10-04,2026-05-07,Energy,snapshot 2026-04
+CTSH,Cognizant Technology Solutions,2006-11-17,,Information Technology,snapshot 2026-12
+CTVA,Corteva,2019-06-03,2026-10-06,Materials,snapshot 2026-09
+CTXS,Citrix Systems,1999-12-01,2022-10-03,Information Technology,snapshot 2021-10
+CVC,Cablevision Systems,2010-12-20,2016-06-24,Consumer Discretionary,snapshot 2016-02
+CVNA,Carvana,2025-12-22,,Consumer Discretionary,snapshot 2026-12
+CVS,CVS Corporation,1996-10-16,,Health Care,snapshot 2026-12
+CVX,ChevronTexaco,2001-10-10,,Energy,snapshot 2026-12
+CXO,Concho Resources,2016-02-22,2021-01-21,Energy,snapshot 2020-08
+CZR,Caesars Entertainment,2021-03-22,2025-09-22,Consumer Discretionary,snapshot 2025-08
+D,Dominion Energy,1996-01-02,,Utilities,snapshot 2026-12
+DAL,Delta Air Lines,2013-09-11,,Industrials,snapshot 2026-12
+DASH,DoorDash,2025-03-24,,Consumer Discretionary,snapshot 2026-12
+DAY,Dayforce,2024-02-01,2026-02-09,Industrials,snapshot 2025-08
+DD,DuPont,1996-01-02,2017-09-01,Industrials,snapshot 2026-12
+DD,DuPont,2019-06-03,,Industrials,snapshot 2026-12
+DDOG,Datadog,2025-07-09,,Information Technology,snapshot 2026-12
+DE,Deere & Company,1996-01-02,,Industrials,snapshot 2026-12
+DECK,Deckers Brands,2024-03-18,,Consumer Discretionary,snapshot 2026-12
+DELL,Dell Technologies,2024-09-23,,Information Technology,snapshot 2026-12
+DFS,Discover Financial Services,2007-07-02,2025-05-19,Financials,snapshot 2025-04
+DG,Dollar General,2012-12-03,,Consumer Staples,snapshot 2026-12
+DGX,Quest Diagnostics,2002-12-12,,Health Care,snapshot 2026-12
+DHI,D.R. Horton,2005-07-05,,Consumer Discretionary,snapshot 2026-12
+DHR,Danaher,1998-11-18,,Health Care,snapshot 2026-12
+DIS,Walt Disney Company (The),1996-01-02,,Communication Services,snapshot 2026-12
+DISCA,Discovery Communications,2010-03-01,2022-04-11,Communication Services,snapshot 2021-10
+DISCK,Discovery Communications (Class C),2014-08-07,2022-04-11,Communication Services,snapshot 2021-10
+DISH,DISH Network,2017-03-13,2023-06-20,Communication Services,snapshot 2023-05
+DLPH,Delphi Automotive,2012-12-24,2017-12-05,Consumer Discretionary,snapshot 2017-03
+DLR,Digital Realty Trust,2016-05-18,,Real Estate,snapshot 2026-12
+DLTR,Dollar Tree,2011-12-19,,Consumer Staples,snapshot 2026-12
+DNB,Dun & Bradstreet,2008-12-02,2017-04-05,Industrials,snapshot 2017-03
+DNR,Denbury Resources,2009-04-02,2015-03-23,Energy,snapshot 2015-07
+DO,Diamond Offshore Drilling,2009-02-26,2016-10-03,Energy,snapshot 2016-07
+DOC,Healthpeak Properties,2024-03-04,,Real Estate,snapshot 2026-12
+DOV,Dover Corporation,1996-01-02,,Industrials,snapshot 2026-12
+DOW,The Dow Chemical Company,1996-01-02,2017-09-01,Materials,snapshot 2026-12
+DOW,Dow,2019-04-02,,Materials,snapshot 2026-12
+DPS,Dr Pepper Snapple Group,2008-10-07,2018-07-02,Consumer Staples,snapshot 2018-04
+DPZ,Domino's Pizza,2020-05-12,,Consumer Discretionary,snapshot 2026-12
+DRE,Duke Realty,2017-07-26,2022-10-03,Real Estate,snapshot 2021-10
+DRI,Darden Restaurants,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+DTE,DTE Energy,1996-01-02,,Utilities,snapshot 2026-12
+DTV,The DIRECTV Group,2006-12-04,2015-07-29,Consumer Discretionary,snapshot 2015-09
+DUK,Duke Energy,1996-01-02,,Utilities,snapshot 2026-12
+DVA,DaVita,2008-07-31,,Health Care,snapshot 2026-12
+DVN,Devon Energy,2000-08-30,,Energy,snapshot 2026-12
+DWDP,DowDuPont,2017-09-01,2019-06-03,Materials,snapshot 2018-04
+DXC,DXC Technology,2017-04-04,2023-10-03,Information Technology,snapshot 2023-09
+DXCM,Dexcom,2020-05-12,,Health Care,snapshot 2026-12
+EA,Electronic Arts,2011-12-20,2026-08-05,Communication Services,snapshot 2026-07
+EBAY,eBay,2002-07-22,,Consumer Discretionary,snapshot 2026-12
+ECHO,EchoStar,2026-06-24,,Communication Services,snapshot 2026-12
+ECL,Ecolab,1996-01-02,,Materials,snapshot 2026-12
+ED,Consolidated Edison,1996-01-02,,Utilities,snapshot 2026-12
+EFX,Equifax,1997-06-19,,Industrials,snapshot 2026-12
+EG,Everest Group,2023-07-10,,Financials,snapshot 2026-12
+EIX,Edison International,1996-02-05,,Utilities,snapshot 2026-12
+EL,The Estee Lauder Companies,2006-01-05,,Consumer Staples,snapshot 2026-12
+ELV,Elevance Health,2022-06-28,,Health Care,snapshot 2026-12
+EMC,EMC Corporation,1996-03-28,2016-09-08,Information Technology,snapshot 2016-07
+EME,Emcor,2025-09-22,,Industrials,snapshot 2026-12
+EMN,Eastman Chemical Co.,1996-01-02,2025-11-04,Materials,snapshot 2025-08
+EMR,Emerson Electric,1996-01-02,,Industrials,snapshot 2026-12
+ENDP,Endo International,2015-01-27,2017-03-02,Health Care,snapshot 2016-07
+ENPH,Enphase Energy,2021-01-07,2025-09-22,Information Technology,snapshot 2025-08
+EOG,EOG Resources,2000-11-02,,Energy,snapshot 2026-12
+EPAM,EPAM Systems,2021-12-14,2026-06-02,Information Technology,snapshot 2026-05
+EQIX,Equinix,2015-03-23,,Real Estate,snapshot 2026-12
+EQR,Equity Residential,2001-12-03,2026-08-18,Real Estate,snapshot 2026-07
+EQT,EQT Corporation,2008-12-19,2018-11-13,Energy,snapshot 2026-12
+EQT,EQT Corporation,2022-10-03,,Energy,snapshot 2026-12
+ERIE,Erie Indemnity,2024-09-23,,Financials,snapshot 2026-12
+ES,Eversource Energy,2015-02-19,,Utilities,snapshot 2026-12
+ESRX,Express Scripts,2003-09-26,2018-12-24,Health Care,snapshot 2018-04
+ESS,Essex Property Trust,2014-04-02,,Real Estate,snapshot 2026-12
+ESV,Ensco,2012-07-31,2016-03-30,Energy,snapshot 2016-02
+ETFC,E*TRADE Financial,2006-12-27,2020-10-07,Financials,snapshot 2020-08
+ETN,Eaton Corporation,1996-01-02,,Industrials,snapshot 2026-12
+ETR,Entergy,1996-01-02,,Utilities,snapshot 2026-12
+ETSY,Etsy,2020-09-21,2024-09-23,Consumer Discretionary,snapshot 2024-08
+EVHC,Envision Healthcare,2016-12-02,2018-10-11,Health Care,snapshot 2018-04
+EVRG,Evergy,2018-06-05,,Utilities,snapshot 2026-12
+EW,Edwards Lifesciences,2011-04-01,,Health Care,snapshot 2026-12
+EXC,Exelon,2000-10-23,,Utilities,snapshot 2026-12
+EXE,Expand Energy,2025-03-24,,Energy,snapshot 2026-12
+EXPD,Expeditors International,2007-10-10,,Industrials,snapshot 2026-12
+EXPE,Expedia,2007-10-02,,Consumer Discretionary,snapshot 2026-12
+EXR,Extra Space Storage,2016-01-19,,Real Estate,snapshot 2026-12
+F,Ford Motor Company,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+FANG,Diamondback Energy,2018-12-03,,Energy,snapshot 2026-12
+FAST,Fastenal,2008-09-15,,Industrials,snapshot 2026-12
+FB,Facebook,2013-12-23,2022-06-09,Communication Services,snapshot 2021-10
+FBHS,Fortune Brands Home & Security,2016-06-24,2022-12-15,Industrials,snapshot 2021-10
+FBIN,Fortune Brands Innovations,2022-12-15,2022-12-19,Industrials,manual
+FCPT,Four Corners Property Trust,2015-11-10,2015-11-11,Real Estate,manual
+FCX,Freeport-McMoRan,1996-01-02,,Materials,snapshot 2026-12
+FDO,Family Dollar Stores,2001-08-06,2015-07-09,Consumer Discretionary,snapshot 2015-09
+FDS,FactSet,2021-12-20,,Financials,snapshot 2026-12
+FDX,FedEx,1996-01-02,,Industrials,snapshot 2026-12
+FDXF,FedEx Freight,2026-06-01,,Industrials,snapshot 2026-12
+FE,FirstEnergy,1997-11-10,,Utilities,snapshot 2026-12
+FERG,Ferguson Enterprises,2026-08-05,,Industrials,snapshot 2026-12
+FFIV,F5 Networks,2010-12-20,,Information Technology,snapshot 2026-12
+FI,Fiserv,2023-06-07,2025-11-11,Financials,snapshot 2025-08
+FICO,Fair Isaac,2023-03-20,,Information Technology,snapshot 2026-12
+FIS,Fidelity National Information Services,2006-11-10,,Financials,snapshot 2026-12
+FISV,Fiserv,2001-04-02,2023-06-07,Financials,snapshot 2026-12
+FISV,Fiserv,2025-11-11,,Financials,snapshot 2026-12
+FITB,Fifth Third Bancorp,1996-03-08,,Financials,snapshot 2026-12
+FIX,Comfort Systems USA,2025-12-22,,Industrials,snapshot 2026-12
+FL,Foot Locker,2016-04-04,2019-08-09,Consumer Discretionary,snapshot 2018-04
+FLEX,Flex Ltd.,2026-06-22,,Information Technology,snapshot 2026-12
+FLIR,FLIR Systems,2009-01-02,2021-05-14,Information Technology,snapshot 2021-04
+FLR,Fluor,2000-12-22,2019-06-03,Industrials,snapshot 2018-04
+FLS,Flowserve,2008-10-02,2021-03-22,Industrials,snapshot 2021-02
+FLT,FleetCor Technologies,2018-06-20,2024-03-25,Financials,snapshot 2024-02
+FMC,FMC Corporation,2009-08-19,2025-03-24,Materials,snapshot 2024-12
+FOSL,Fossil,2012-04-04,2016-01-05,Consumer Discretionary,snapshot 2015-09
+FOX,Twenty-First Century Fox (Class B),2015-09-21,,Communication Services,snapshot 2026-12
+FOXA,Twenty-First Century Fox,2013-07-01,,Communication Services,snapshot 2026-12
+FRC,First Republic Bank,2019-01-02,2023-05-04,Financials,snapshot 2023-04
+FRT,Federal Realty Investment Trust,2016-02-01,,Real Estate,snapshot 2026-12
+FSLR,First Solar,2009-10-16,2017-03-20,Information Technology,snapshot 2026-12
+FSLR,First Solar,2022-12-19,,Information Technology,snapshot 2026-12
+FTI,FMC Technologies,2009-06-05,2021-02-12,Energy,snapshot 2020-08
+FTNT,Fortinet,2018-10-11,,Information Technology,snapshot 2026-12
+FTR,Frontier Communications,2008-07-31,2017-03-20,Communication Services,snapshot 2017-03
+FTV,Fortive,2016-07-05,,Industrials,snapshot 2026-12
+GAS,AGL Resources,2011-12-16,2016-07-01,Utilities,snapshot 2016-06
+GCI,Gannett,1996-01-02,2015-06-29,Consumer Discretionary,snapshot 2015-07
+GD,General Dynamics,1996-01-02,,Industrials,snapshot 2026-12
+GDDY,GoDaddy,2024-06-24,,Information Technology,snapshot 2026-12
+GE,GE Aerospace,1996-01-02,,Industrials,snapshot 2026-12
+GEHC,GE HealthCare,2023-01-04,,Health Care,snapshot 2026-12
+GEN,Gen Digital,2022-11-08,,Information Technology,snapshot 2026-12
+GEV,GE Vernova,2024-04-02,,Industrials,snapshot 2026-12
+GGP,General Growth Properties,2013-12-10,2018-08-28,Real Estate,snapshot 2018-04
+GILD,Gilead Sciences,2004-07-01,,Health Care,snapshot 2026-12
+GIS,General Mills,1996-01-02,,Consumer Staples,snapshot 2026-12
+GL,Globe Life,2019-08-08,,Financials,snapshot 2026-12
+GLW,Corning Inc.,1996-01-02,,Information Technology,snapshot 2026-12
+GM,General Motors,2013-06-07,,Consumer Discretionary,snapshot 2026-12
+GMCR,Keurig Green Mountain,2014-03-24,2016-03-07,Consumer Staples,snapshot 2016-02
+GME,GameStop,2007-12-14,2016-04-25,Consumer Discretionary,snapshot 2016-02
+GNRC,Generac Holdings,2021-03-22,,Industrials,snapshot 2026-12
+GNW,Genworth Financial,2005-12-02,2015-11-18,Financials,snapshot 2015-09
+GOOG,Google,2006-04-03,,Communication Services,snapshot 2026-12
+GOOGL,Google (Class A),2014-04-03,,Communication Services,snapshot 2026-12
+GPC,Genuine Parts Company,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+GPN,Global Payments,2016-04-25,,Financials,snapshot 2026-12
+GPS,Gap,1996-01-02,2022-02-03,Consumer Discretionary,snapshot 2021-10
+GRMN,Garmin,2012-12-12,,Consumer Discretionary,snapshot 2026-12
+GS,Goldman Sachs Group,2002-07-22,,Financials,snapshot 2026-12
+GT,The Goodyear Tire & Rubber Company,1996-01-02,2019-02-27,Consumer Discretionary,snapshot 2018-04
+GWW,W. W. Grainger,1996-01-02,,Industrials,snapshot 2026-12
+HAL,Halliburton,1996-01-02,,Energy,snapshot 2026-12
+HAR,Harman International Industries,2006-02-01,2017-03-16,Consumer Discretionary,snapshot 2017-03
+HAS,Hasbro,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+HBAN,Huntington Bancshares,1997-08-06,,Financials,snapshot 2026-12
+HBI,Hanesbrands,2015-03-23,2021-12-20,Consumer Discretionary,snapshot 2021-10
+HCA,HCA Holdings,2015-01-27,,Health Care,snapshot 2026-12
+HCBK,Hudson City Bancorp,2007-02-15,2015-11-03,Financials,snapshot 2015-09
+HCN,Health Care REIT,2009-01-30,2018-02-28,Real Estate,snapshot 2017-03
+HCP,HCP Inc.,2008-03-31,2019-11-05,Real Estate,snapshot 2018-04
+HD,Home Depot (The),1996-01-02,,Consumer Discretionary,snapshot 2026-12
+HES,Hess Corporation,2006-05-09,2025-07-23,Energy,snapshot 2025-05
+HFC,HollyFrontier,2018-06-18,2021-06-04,Energy,snapshot 2021-05
+HIG,Hartford (The),1996-01-02,,Financials,snapshot 2026-12
+HII,Huntington Ingalls Industries,2018-01-03,,Industrials,snapshot 2026-12
+HLT,Hilton Worldwide Holdings,2017-06-19,,Consumer Discretionary,snapshot 2026-12
+HOG,Harley-Davidson,2006-08-15,2020-06-22,Consumer Discretionary,snapshot 2020-05
+HOLX,Hologic,2016-03-30,2026-04-09,Health Care,snapshot 2026-03
+HON,Honeywell Technologies,1996-01-02,,Industrials,snapshot 2026-12
+HONA,Honeywell Aerospace,2026-06-29,,Industrials,snapshot 2026-12
+HOOD,Robinhood Markets,2025-09-22,,Financials,snapshot 2026-12
+HOT,Starwood Hotels & Resorts,2000-11-17,2016-09-23,Consumer Discretionary,snapshot 2016-07
+HP,Helmerich & Payne,2010-03-01,2020-05-22,Energy,snapshot 2018-04
+HPE,Hewlett Packard Enterprise,2015-11-02,,Information Technology,snapshot 2026-12
+HPQ,Hewlett-Packard,2002-05-06,,Information Technology,snapshot 2026-12
+HRB,H&R Block,1996-01-02,2020-09-21,Consumer Discretionary,snapshot 2020-08
+HRL,Hormel Foods,2009-03-04,,Consumer Staples,snapshot 2026-12
+HRS,Harris Corporation,2008-09-22,2019-07-01,Information Technology,snapshot 2018-04
+HSIC,Henry Schein,2015-03-18,,Health Care,snapshot 2026-12
+HSP,Hospira,2004-05-03,2015-09-03,Health Care,snapshot 2015-09
+HST,Host Hotels & Resorts,2007-03-20,,Real Estate,snapshot 2026-12
+HSY,Hershey Company (The),1996-01-02,,Consumer Staples,snapshot 2026-12
+HUBB,Hubbell,2023-10-18,,Industrials,snapshot 2026-12
+HUM,Humana,1996-01-02,,Health Care,snapshot 2026-12
+HWM,Howmet Aerospace,2020-04-01,,Industrials,snapshot 2026-12
+IBKR,Interactive Brokers,2025-08-28,,Financials,snapshot 2026-12
+IBM,IBM,1996-01-02,,Information Technology,snapshot 2026-12
+ICE,IntercontinentalExchange,2007-09-26,,Financials,snapshot 2026-12
+IDXX,IDEXX Laboratories,2017-01-05,,Health Care,snapshot 2026-12
+IEX,IDEX Corporation,2019-08-09,,Industrials,snapshot 2026-12
+IFF,International Flavors & Fragrances,1996-01-02,,Materials,snapshot 2026-12
+ILMN,Illumina,2015-11-19,2024-06-24,Health Care,snapshot 2026-12
+ILMN,"Illumina, Inc.",2026-09-21,,Health Care,snapshot 2026-12
+INCY,Incyte,2017-02-28,,Health Care,snapshot 2026-12
+INFO,IHS Markit,2017-06-02,2022-03-02,Industrials,snapshot 2021-10
+INTC,Intel,1996-01-02,,Information Technology,snapshot 2026-12
+INTU,Intuit,2000-12-11,,Information Technology,snapshot 2026-12
+INVH,Invitation Homes,2022-09-19,,Real Estate,snapshot 2026-12
+IP,International Paper,1996-01-02,,Materials,snapshot 2026-12
+IPG,Interpublic Group,1996-01-02,2025-11-28,Communication Services,snapshot 2025-08
+IPGP,IPG Photonics,2018-03-07,2022-06-21,Information Technology,snapshot 2021-10
+IQV,IQVIA Holdings,2017-11-15,,Health Care,snapshot 2026-12
+IR,Ingersoll-Rand,2010-11-17,,Industrials,snapshot 2026-12
+IRM,Iron Mountain,2009-01-06,,Real Estate,snapshot 2026-12
+ISRG,Intuitive Surgical,2008-06-02,,Health Care,snapshot 2026-12
+IT,Gartner,2017-04-05,,Information Technology,snapshot 2026-12
+ITW,Illinois Tool Works,1996-01-02,,Industrials,snapshot 2026-12
+IVZ,Invesco,2008-08-21,,Financials,snapshot 2026-12
+J,Jacobs Engineering Group,2019-12-10,,Industrials,snapshot 2026-12
+JBHT,J.B. Hunt Transport Services,2015-07-01,,Industrials,snapshot 2026-12
+JBL,Jabil,2023-12-18,,Information Technology,snapshot 2026-12
+JCI,Johnson Controls,1996-01-02,,Industrials,snapshot 2026-12
+JEC,Jacobs Engineering Group,2007-10-26,2019-12-10,Industrials,snapshot 2018-04
+JEF,Jefferies Financial Group,2018-05-24,2019-09-26,Financials,manual
+JKHY,Jack Henry & Associates,2018-11-13,,Financials,snapshot 2026-12
+JNJ,Johnson & Johnson,1996-01-02,,Health Care,snapshot 2026-12
+JNPR,Juniper Networks,2006-06-02,2025-07-09,Information Technology,snapshot 2025-05
+JOY,Joy Global,2011-12-06,2015-10-08,Industrials,snapshot 2015-09
+JPM,JPMorgan Chase,1996-01-02,,Financials,snapshot 2026-12
+JWN,Nordstrom,1999-06-10,2020-06-22,Consumer Discretionary,snapshot 2020-05
+K,Kellanova,1996-01-02,2025-12-11,Consumer Staples,snapshot 2025-08
+KDP,Keurig Dr Pepper,2022-06-21,,Consumer Staples,snapshot 2026-12
+KEY,KeyCorp,1996-01-02,,Financials,snapshot 2026-12
+KEYS,Keysight,2018-11-06,,Information Technology,snapshot 2026-12
+KHC,Kraft Heinz,2015-07-06,,Consumer Staples,snapshot 2026-12
+KIM,Kimco Realty,2006-04-03,,Real Estate,snapshot 2026-12
+KKR,KKR,2024-06-24,,Financials,snapshot 2026-12
+KLAC,KLA-Tencor,1997-09-15,,Information Technology,snapshot 2026-12
+KMB,Kimberly-Clark,1996-01-02,,Consumer Staples,snapshot 2026-12
+KMI,Kinder Morgan,2012-05-25,,Energy,snapshot 2026-12
+KMX,CarMax,2010-06-28,2025-10-31,Consumer Discretionary,snapshot 2025-08
+KO,Coca-Cola Company (The),1996-01-02,,Consumer Staples,snapshot 2026-12
+KORS,Michael Kors,2013-11-13,2019-01-02,Consumer Discretionary,snapshot 2018-04
+KR,Kroger,1996-01-02,,Consumer Staples,snapshot 2026-12
+KRFT,Kraft Foods Group,2012-10-02,2015-07-06,Consumer Staples,snapshot 2015-09
+KSS,Kohl's,1998-08-14,2020-09-21,Consumer Discretionary,snapshot 2020-08
+KSU,Kansas City Southern,2013-05-24,2021-12-14,Industrials,snapshot 2021-10
+KVUE,Kenvue,2023-08-25,2026-11-04,Consumer Staples,snapshot 2026-10
+L,Loews Corporation,2008-06-23,,Financials,snapshot 2026-12
+LB,L Brands,2013-12-02,2021-08-03,Consumer Discretionary,snapshot 2021-07
+LDOS,Leidos,2019-08-09,,Industrials,snapshot 2026-12
+LEG,Leggett & Platt,1999-10-18,2021-12-20,Consumer Discretionary,snapshot 2021-10
+LEN,Lennar,2005-10-04,,Consumer Discretionary,snapshot 2026-12
+LH,Laboratory Corp. of America,2004-11-01,,Health Care,snapshot 2026-12
+LHX,L3Harris Technologies,2019-07-01,,Industrials,snapshot 2026-12
+LII,Lennox International,2024-12-23,,Industrials,snapshot 2026-12
+LIN,Linde plc,2018-11-06,,Materials,snapshot 2026-12
+LITE,Lumentum,2026-03-23,,Information Technology,snapshot 2026-12
+LKQ,LKQ Corporation,2016-05-23,2025-12-22,Consumer Discretionary,snapshot 2025-08
+LLL,L-3 Communications,2004-12-01,2019-07-01,Industrials,snapshot 2018-04
+LLTC,Linear Technology,2000-04-03,2017-03-13,Information Technology,snapshot 2017-03
+LLY,Lilly (Eli),1996-01-02,,Health Care,snapshot 2026-12
+LM,Legg Mason,2006-04-24,2016-12-02,Financials,snapshot 2016-07
+LMT,Lockheed Martin,1996-01-02,,Industrials,snapshot 2026-12
+LNC,Lincoln National Corporation,1996-01-02,2023-09-18,Financials,snapshot 2023-08
+LNG,Cheniere Energy,2026-12-21,,Energy,snapshot 2026-12
+LNT,Alliant Energy,2016-07-01,,Utilities,snapshot 2026-12
+LO,Lorillard,2008-06-11,2015-06-12,Consumer Staples,snapshot 2015-07
+LOW,Lowe's,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+LRCX,Lam Research,2012-06-05,,Information Technology,snapshot 2026-12
+LUK,Leucadia National,2007-08-27,2018-05-24,Financials,snapshot 2018-04
+LULU,Lululemon Athletica,2023-10-18,,Consumer Discretionary,snapshot 2026-12
+LUMN,Lumen Technologies,2020-09-18,2023-03-20,Communication Services,snapshot 2023-03
+LUV,Southwest Airlines,1996-01-02,,Industrials,snapshot 2026-12
+LVLT,Level 3 Communications,2014-11-05,2017-10-13,Communication Services,snapshot 2017-03
+LVS,Las Vegas Sands,2019-10-03,,Consumer Discretionary,snapshot 2026-12
+LW,Lamb Weston,2018-12-03,2026-03-23,Consumer Staples,snapshot 2025-08
+LYB,LyondellBasell Industries,2012-09-05,,Materials,snapshot 2026-12
+LYV,Live Nation Entertainment,2019-12-23,,Communication Services,snapshot 2026-12
+M,Macy's,2007-06-01,2020-04-06,Consumer Discretionary,snapshot 2018-04
+MA,Mastercard,2008-07-18,,Financials,snapshot 2026-12
+MAA,Mid-America Apartment Communities,2016-12-02,,Real Estate,snapshot 2026-12
+MAC,Macerich,2013-05-09,2019-12-23,Real Estate,snapshot 2018-04
+MAR,Marriott International,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+MAS,Masco,1996-01-02,,Industrials,snapshot 2026-12
+MAT,Mattel,1996-01-02,2019-06-07,Consumer Discretionary,snapshot 2018-04
+MBC,MasterBrand,2022-12-15,2022-12-19,Industrials,manual
+MCD,McDonald's,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+MCHP,Microchip Technology,2007-09-07,,Information Technology,snapshot 2026-12
+MCK,McKesson HBOC,1999-01-13,,Health Care,snapshot 2026-12
+MCO,Moody's,2000-10-03,,Financials,snapshot 2026-12
+MDLZ,Mondelez International,2012-10-02,,Consumer Staples,snapshot 2026-12
+MDT,Medtronic,1996-01-02,,Health Care,snapshot 2026-12
+MET,MetLife,2000-12-11,,Financials,snapshot 2026-12
+META,Meta Platforms,2022-06-09,,Communication Services,snapshot 2026-12
+MGM,MGM Resorts International,2017-07-26,,Consumer Discretionary,snapshot 2026-12
+MHFI,McGraw Hill Financial,2013-05-14,2016-04-28,Financials,snapshot 2016-02
+MHK,Mohawk Industries,2013-12-23,2025-12-22,Consumer Discretionary,snapshot 2025-08
+MJN,Mead Johnson Nutrition,2009-12-21,2017-06-19,Consumer Staples,snapshot 2017-03
+MKC,McCormick & Company,2003-03-21,,Consumer Staples,snapshot 2026-12
+MKTX,MarketAxess,2019-07-01,2025-09-22,Financials,snapshot 2025-08
+MLM,Martin Marietta Materials,2014-07-02,,Materials,snapshot 2026-12
+MMC,Marsh McLennan,1996-01-02,2026-01-14,Financials,snapshot 2025-08
+MMM,3M,1996-01-02,,Industrials,snapshot 2026-12
+MNK,Mallinckrodt,2014-08-19,2017-07-26,Health Care,snapshot 2017-03
+MNST,Monster Beverage,2012-06-29,,Consumer Staples,snapshot 2026-12
+MO,Altria,1996-01-02,,Consumer Staples,snapshot 2026-12
+MOH,Molina Healthcare,2022-03-02,2026-03-23,Health Care,snapshot 2025-08
+MON,Monsanto,2002-08-14,2018-06-07,Materials,snapshot 2018-04
+MOS,The Mosaic Company,2011-09-26,2026-12-21,Materials,snapshot 2026-11
+MPC,Marathon Petroleum,2011-07-01,,Energy,snapshot 2026-12
+MPWR,Monolithic Power Systems,2021-02-12,,Information Technology,snapshot 2026-12
+MRK,Merck & Co.,1996-01-02,,Health Care,snapshot 2026-12
+MRNA,Moderna,2021-07-21,,Health Care,snapshot 2026-12
+MRO,Marathon Oil,1996-01-02,2024-11-26,Energy,snapshot 2024-10
+MRSH,Marsh McLennan,2026-01-14,,Financials,snapshot 2026-12
+MRVL,Marvell Technology,2026-06-22,,Information Technology,snapshot 2026-12
+MS,Morgan Stanley,2006-01-17,,Financials,snapshot 2026-12
+MSCI,MSCI,2018-04-04,,Financials,snapshot 2026-12
+MSFT,Microsoft,1996-01-02,,Information Technology,snapshot 2026-12
+MSI,Motorola Solutions,2011-01-04,,Information Technology,snapshot 2026-12
+MTB,M&T Bank,2004-02-27,,Financials,snapshot 2026-12
+MTCH,Match Group,2021-09-20,2026-03-23,Communication Services,snapshot 2025-08
+MTD,Mettler-Toledo International,2016-09-06,,Health Care,snapshot 2026-12
+MU,Micron Technology,1996-01-02,,Information Technology,snapshot 2026-12
+MUR,Murphy Oil,2005-08-15,2017-07-26,Energy,snapshot 2017-03
+MWV,MeadWestvaco,2002-01-30,2015-07-02,Materials,snapshot 2015-07
+MXIM,Maxim Integrated,2018-12-03,2021-08-30,Information Technology,snapshot 2021-07
+MYL,Mylan Laboratories,2004-04-23,2020-11-17,Health Care,snapshot 2020-08
+NAVI,Navient,2014-05-01,2018-06-05,Financials,snapshot 2018-04
+NBL,Noble Energy,2007-10-08,2020-10-12,Energy,snapshot 2020-08
+NBR,Nabors Industries,2000-10-18,2015-03-23,Energy,snapshot 2015-07
+NCLH,Norwegian Cruise Line Holdings,2017-10-13,,Consumer Discretionary,snapshot 2026-12
+NDAQ,Nasdaq OMX Group,2008-10-22,,Financials,snapshot 2026-12
+NDSN,Nordson Corporation,2022-02-15,,Industrials,snapshot 2026-12
+NE,Noble Corporation,2011-01-18,2015-07-20,Energy,snapshot 2015-09
+NEE,NextEra Energy,2010-06-23,,Utilities,snapshot 2026-12
+NEM,Newmont,1996-01-02,,Materials,snapshot 2026-12
+NFLX,Netflix,2010-12-20,,Communication Services,snapshot 2026-12
+NFX,Newfield Exploration,2010-12-20,2019-02-15,Energy,snapshot 2018-04
+NI,NiSource,2000-11-02,,Utilities,snapshot 2026-12
+NKE,"Nike, Inc.",1996-01-02,,Consumer Discretionary,snapshot 2026-12
+NKTR,Nektar Therapeutics,2018-03-19,2019-10-03,Health Care,snapshot 2018-04
+NLOK,NortonLifeLock,2019-11-05,2022-11-08,Information Technology,snapshot 2021-10
+NLSN,Nielsen Holdings,2013-07-09,2022-10-12,Industrials,snapshot 2021-10
+NOC,Northrop Grumman,1996-01-02,,Industrials,snapshot 2026-12
+NOV,National Oilwell Varco,2005-03-14,2021-09-20,Energy,snapshot 2021-08
+NOW,ServiceNow,2019-11-21,,Information Technology,snapshot 2026-12
+NRG,NRG Energy,2010-01-29,,Utilities,snapshot 2026-12
+NSC,Norfolk Southern,1996-01-02,,Industrials,snapshot 2026-12
+NTAP,Network Appliance,1999-06-25,,Information Technology,snapshot 2026-12
+NTRS,Northern Trust,1998-01-30,,Financials,snapshot 2026-12
+NU,Northeast Utilities,2009-03-17,2015-02-19,Utilities,snapshot 2015-07
+NUE,Nucor,1996-01-02,,Materials,snapshot 2026-12
+NVDA,Nvidia,2001-11-30,,Information Technology,snapshot 2026-12
+NVR,NVR,2019-09-26,,Consumer Discretionary,snapshot 2026-12
+NWL,Newell Brands,1996-01-02,2023-09-18,Consumer Discretionary,snapshot 2023-08
+NWS,News Corp (Class B),2015-09-21,,Communication Services,snapshot 2026-12
+NWSA,News Corporation,2008-12-29,,Communication Services,snapshot 2026-12
+NXPI,NXP,2021-03-22,,Information Technology,snapshot 2026-12
+O,Realty Income,2015-04-07,,Real Estate,snapshot 2026-12
+ODFL,Old Dominion Freight Line,2019-12-09,,Industrials,snapshot 2026-12
+OGN,Organon & Co.,2021-06-03,2023-10-18,Health Care,snapshot 2023-09
+OI,Owens-Illinois,2009-01-02,2016-12-02,Materials,snapshot 2016-07
+OKE,ONEOK,2010-03-15,,Energy,snapshot 2026-12
+OKTA,"Okta, Inc.",2026-11-04,,Information Technology,snapshot 2026-12
+OMC,Omnicom Group,1997-12-24,,Communication Services,snapshot 2026-12
+ON,ON Semiconductor,2022-06-21,,Information Technology,snapshot 2026-12
+ORCL,Oracle Corporation,1996-01-02,,Information Technology,snapshot 2026-12
+ORLY,O'Reilly Automotive,2009-03-27,,Consumer Discretionary,snapshot 2026-12
+OTIS,Otis Worldwide,2020-04-03,,Industrials,snapshot 2026-12
+OXY,Occidental Petroleum,1996-01-02,,Energy,snapshot 2026-12
+P,Everpure,2026-09-21,,Information Technology,snapshot 2026-12
+PANW,Palo Alto Networks,2023-06-20,,Information Technology,snapshot 2026-12
+PARA,Paramount Global,2022-02-17,2025-08-08,Communication Services,snapshot 2025-07
+PAYC,Paycom,2020-01-28,2026-03-23,Industrials,snapshot 2025-08
+PAYX,Paychex,1998-10-01,,Industrials,snapshot 2026-12
+PBCT,People's United Financial,2008-11-13,2022-04-04,Financials,snapshot 2021-10
+PBI,Pitney Bowes,1996-01-02,2017-03-01,Industrials,snapshot 2016-07
+PCAR,Paccar,1996-01-02,,Industrials,snapshot 2026-12
+PCG,Pacific Gas & Electric Company,1996-01-02,2019-01-18,Utilities,snapshot 2026-12
+PCG,PG&E,2022-10-03,,Utilities,snapshot 2026-12
+PCL,Plum Creek Timber,2002-01-17,2016-02-22,Financials,snapshot 2015-09
+PCLN,Priceline.com,2009-11-06,2018-02-27,Consumer Discretionary,snapshot 2017-03
+PCP,Precision Castparts,2007-06-01,2016-02-01,Industrials,snapshot 2015-09
+PDCO,Patterson Companies,2005-10-11,2018-03-19,Health Care,snapshot 2017-03
+PEAK,Healthpeak Properties,2019-11-05,2024-03-04,Real Estate,snapshot 2024-02
+PEG,Public Service Enterprise Group,1996-01-02,,Utilities,snapshot 2026-12
+PENN,Penn National Gaming,2021-03-22,2022-09-19,Consumer Discretionary,snapshot 2021-10
+PEP,PepsiCo,1996-01-02,,Consumer Staples,snapshot 2026-12
+PETM,PetSmart,2012-10-05,2015-03-12,Consumer Discretionary,snapshot 2015-07
+PFE,Pfizer,1996-01-02,,Health Care,snapshot 2026-12
+PFG,Principal Financial Group,2002-07-22,,Financials,snapshot 2026-12
+PG,Procter & Gamble,1996-01-02,,Consumer Staples,snapshot 2026-12
+PGR,Progressive Corporation,1997-08-04,,Financials,snapshot 2026-12
+PH,Parker Hannifin,1996-01-02,,Industrials,snapshot 2026-12
+PHM,PulteGroup,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+PKG,Packaging Corporation of America,2017-07-26,,Materials,snapshot 2026-12
+PKI,PerkinElmer,1999-10-26,2023-05-16,Health Care,snapshot 2023-04
+PLD,ProLogis,2003-07-17,,Real Estate,snapshot 2026-12
+PLL,Pall Corporation,1996-01-02,2015-08-31,Industrials,snapshot 2015-07
+PLTR,Palantir Technologies,2024-09-23,,Information Technology,snapshot 2026-12
+PM,Philip Morris International,2008-03-31,,Consumer Staples,snapshot 2026-12
+PNC,PNC Financial Services,1996-01-02,,Financials,snapshot 2026-12
+PNR,Pentair,2012-10-01,,Industrials,snapshot 2026-12
+PNW,Pinnacle West Capital,1999-10-04,,Utilities,snapshot 2026-12
+PODD,Insulet,2023-03-15,,Health Care,snapshot 2026-12
+POM,Pepco Holdings,2007-11-09,2016-03-30,Utilities,snapshot 2016-02
+POOL,Pool Corporation,2020-10-07,2026-06-22,Consumer Discretionary,snapshot 2026-05
+PPG,PPG Industries,1996-01-02,,Materials,snapshot 2026-12
+PPL,PPL Corporation,1996-01-02,,Utilities,snapshot 2026-12
+PRGO,Perrigo,2011-12-19,2021-09-20,Health Care,snapshot 2021-08
+PRU,Prudential Financial,2002-07-22,,Financials,snapshot 2026-12
+PSA,Public Storage,2005-08-19,,Real Estate,snapshot 2026-12
+PSKY,Paramount Skydance,2025-08-08,2026-10-06,Communication Services,snapshot 2026-09
+PSX,Phillips 66,2012-05-01,,Energy,snapshot 2026-12
+PTC,PTC,2021-04-20,,Information Technology,snapshot 2026-12
+PVH,PVH,2013-02-14,2022-09-19,Consumer Discretionary,snapshot 2021-10
+PWR,Quanta Services,2009-07-01,,Industrials,snapshot 2026-12
+PX,Praxair,1996-01-02,2018-10-31,Materials,snapshot 2018-04
+PXD,Pioneer Natural Resources,2008-09-24,2024-05-08,Energy,snapshot 2024-04
+PYPL,PayPal Holdings,2015-07-20,,Financials,snapshot 2026-12
+Q,Quintiles IMS Holdings,2017-08-29,2017-11-15,Information Technology,snapshot 2026-12
+Q,Qnity Electronics,2025-11-03,,Information Technology,snapshot 2026-12
+QCOM,Qualcomm,1999-07-22,,Information Technology,snapshot 2026-12
+QEP,QEP Resources,2010-07-01,2015-07-01,Energy,snapshot 2015-09
+QRVO,Qorvo,2015-06-12,2024-12-23,Information Technology,snapshot 2024-11
+R,Ryder System,1996-01-02,2017-06-19,Industrials,snapshot 2017-03
+RAI,Reynolds American,2004-08-02,2017-07-26,Consumer Staples,snapshot 2017-03
+RCL,Royal Caribbean Cruises,2014-12-05,,Consumer Discretionary,snapshot 2026-12
+RDDT,Reddit,2026-08-18,,Communication Services,snapshot 2026-12
+RE,Everest Re Group,2017-06-19,2023-07-10,Financials,snapshot 2023-06
+REG,Regency Centers,2017-03-02,,Real Estate,snapshot 2026-12
+REGN,Regeneron Pharmaceuticals,2013-05-01,,Health Care,snapshot 2026-12
+RF,Regions Financial,2002-05-03,,Financials,snapshot 2026-12
+RHI,Robert Half International,2000-12-05,2024-06-24,Industrials,snapshot 2024-05
+RHT,Red Hat,2009-07-27,2019-07-15,Information Technology,snapshot 2018-04
+RIG,Transocean,2013-10-29,2017-07-26,Energy,snapshot 2017-03
+RJF,Raymond James Financial,2017-03-20,,Financials,snapshot 2026-12
+RKT,Rocket Companies,2026-12-04,,Financials,snapshot 2026-12
+RL,Polo Ralph Lauren,2007-02-02,,Consumer Discretionary,snapshot 2026-12
+RMD,ResMed,2017-07-26,,Health Care,snapshot 2026-12
+ROIV,Roivant Sciences,2026-12-21,,Health Care,snapshot 2026-12
+ROK,Rockwell Automation,1996-01-02,,Industrials,snapshot 2026-12
+ROL,Rollins,2018-10-01,,Industrials,snapshot 2026-12
+ROP,Roper Industries,2009-12-23,,Information Technology,snapshot 2026-12
+ROST,Ross Stores,2009-12-21,,Consumer Discretionary,snapshot 2026-12
+RRC,Range Resources,2007-12-21,2018-06-18,Energy,snapshot 2018-04
+RSG,Republic Services,2008-12-05,,Industrials,snapshot 2026-12
+RTN,Raytheon Company,2001-05-15,2020-04-06,Industrials,snapshot 2018-04
+RTX,Raytheon Technologies,2020-04-03,,Industrials,snapshot 2026-12
+RVTY,Revvity,2023-05-16,,Health Care,snapshot 2026-12
+SATS,EchoStar,2026-03-23,2026-06-24,Communication Services,snapshot 2026-05
+SBAC,SBA Communications,2017-09-01,,Real Estate,snapshot 2026-12
+SBNY,Signature Bank,2021-12-20,2023-03-15,Financials,snapshot 2023-03
+SBUX,Starbucks,2000-06-08,,Consumer Discretionary,snapshot 2026-12
+SCG,SCANA,2009-01-02,2019-01-02,Utilities,snapshot 2018-04
+SCHW,The Charles Schwab Corporation,2005-12-20,,Financials,snapshot 2026-12
+SE,Spectra Energy,2007-01-03,2017-02-28,Energy,snapshot 2016-07
+SEDG,SolarEdge,2021-12-20,2023-12-18,Information Technology,snapshot 2023-11
+SEE,Sealed Air,1998-04-01,2023-12-18,Materials,snapshot 2023-11
+SHW,Sherwin-Williams,1996-01-02,,Materials,snapshot 2026-12
+SIAL,Sigma-Aldrich,1996-01-02,2015-11-19,Materials,snapshot 2015-09
+SIG,Signet Jewelers,2015-07-29,2018-03-19,Consumer Discretionary,snapshot 2017-03
+SIVB,SVB Financial Group,2018-03-19,2023-03-15,Financials,snapshot 2023-03
+SJM,The J.M. Smucker Company,2008-11-06,,Consumer Staples,snapshot 2026-12
+SKYD,Skydance,2026-10-06,,Communication Services,snapshot 2026-12
+SLB,Schlumberger,1996-01-02,,Energy,snapshot 2026-12
+SLG,SL Green Realty,2015-03-23,2021-03-22,Real Estate,snapshot 2021-02
+SMCI,Supermicro,2024-03-18,,Information Technology,snapshot 2026-12
+SN,SharkNinja,2026-12-02,,Consumer Discretionary,snapshot 2026-12
+SNA,Snap-on,1996-01-02,,Industrials,snapshot 2026-12
+SNDK,SanDisk,2006-04-20,2016-05-13,Information Technology,snapshot 2026-12
+SNDK,Sandisk,2025-11-28,,Information Technology,snapshot 2026-12
+SNI,Scripps Networks Interactive,2008-07-01,2018-03-07,Consumer Discretionary,snapshot 2017-03
+SNPS,Synopsys,2017-03-16,,Information Technology,snapshot 2026-12
+SO,Southern Company,1996-01-02,,Utilities,snapshot 2026-12
+SOLS,Solstice Advanced Materials,2025-10-30,2025-12-22,Materials,manual
+SOLV,Solventum,2024-04-01,,Health Care,snapshot 2026-12
+SPG,Simon Property Group,2002-06-26,,Real Estate,snapshot 2026-12
+SPGI,S&P Global,2016-04-28,,Financials,snapshot 2026-12
+SPLS,Staples,1998-10-07,2017-09-18,Consumer Discretionary,snapshot 2017-03
+SRCL,Stericycle,2008-11-19,2018-12-03,Industrials,snapshot 2018-04
+SRE,Sempra Energy,1998-06-29,,Utilities,snapshot 2026-12
+STE,Steris,2019-12-23,,Health Care,snapshot 2026-12
+STI,SunTrust Banks,1996-01-02,2019-12-09,Financials,snapshot 2018-04
+STJ,St. Jude Medical,1996-01-02,2017-01-05,Health Care,snapshot 2016-07
+STLD,Steel Dynamics,2022-12-22,,Materials,snapshot 2026-12
+STT,State Street,1997-08-18,,Financials,snapshot 2026-12
+STX,Seagate Technology,2012-07-02,,Information Technology,snapshot 2026-12
+STZ,Constellation Brands,2005-07-05,,Consumer Staples,snapshot 2026-12
+SW,Smurfit Westrock,2024-07-08,,Materials,snapshot 2026-12
+SWK,Stanley Black & Decker,1996-01-02,,Industrials,snapshot 2026-12
+SWKS,Skyworks Solutions,2015-03-12,,Information Technology,snapshot 2026-12
+SWN,Southwestern Energy,2008-06-06,2017-04-04,Energy,snapshot 2017-03
+SWY,Safeway,1998-11-13,2015-01-27,Consumer Staples,snapshot 2015-07
+SYF,Synchrony Financial,2015-11-18,,Financials,snapshot 2026-12
+SYK,Stryker,2000-12-12,,Health Care,snapshot 2026-12
+SYMC,Symantec,2003-03-31,2019-11-05,Information Technology,snapshot 2018-04
+SYY,Sysco,1996-01-02,,Consumer Staples,snapshot 2026-12
+T,AT&T Inc.,2005-12-01,,Communication Services,snapshot 2026-12
+TAP,Molson Coors Brewing Company,2005-02-09,2026-09-21,Consumer Staples,snapshot 2026-08
+TDC,Teradata,2007-10-01,2017-06-19,Information Technology,snapshot 2017-03
+TDG,TransDigm Group,2016-06-03,,Industrials,snapshot 2026-12
+TDY,Teledyne,2020-06-22,,Information Technology,snapshot 2026-12
+TE,TECO Energy,2001-10-10,2016-07-01,Utilities,snapshot 2016-06
+TECH,Bio-Techne,2021-08-30,2026-12-04,Health Care,snapshot 2026-11
+TEG,Integrys Energy Group,2007-02-22,2015-07-01,Utilities,snapshot 2015-07
+TEL,TE Connectivity,2011-10-17,,Information Technology,snapshot 2026-12
+TER,Teradyne,2020-09-21,,Information Technology,snapshot 2026-12
+TFC,Truist Financial,2019-12-09,,Financials,snapshot 2026-12
+TFCF,Twenty-First Century Fox (Class B),2019-03-19,2019-03-20,Communication Services,manual
+TFCFA,Twenty-First Century Fox (Class A),2019-03-19,2019-03-20,Communication Services,manual
+TFX,Teleflex,2019-01-18,2025-03-24,Health Care,snapshot 2024-12
+TGNA,TEGNA,2015-06-29,2017-06-02,Consumer Discretionary,snapshot 2017-03
+TGT,Target Corporation,2000-01-31,,Consumer Staples,snapshot 2026-12
+THC,Tenet Healthcare,1996-01-02,2016-04-18,Health Care,snapshot 2016-02
+TIF,Tiffany & Co.,2000-06-21,2021-01-07,Consumer Discretionary,snapshot 2020-08
+TJX,TJX Companies,1996-01-02,,Consumer Discretionary,snapshot 2026-12
+TKO,TKO Group Holdings,2025-03-24,,Communication Services,snapshot 2026-12
+TMK,Torchmark,1996-01-02,2019-08-08,Financials,snapshot 2018-04
+TMO,Thermo Electron,1997-01-02,,Health Care,snapshot 2026-12
+TMUS,T-Mobile US,2019-07-15,,Communication Services,snapshot 2026-12
+TPL,Texas Pacific Land Corporation,2024-11-26,,Energy,snapshot 2026-12
+TPR,Tapestry,2017-10-31,,Consumer Discretionary,snapshot 2026-12
+TRGP,Targa Resources,2022-10-12,,Energy,snapshot 2026-12
+TRIP,TripAdvisor,2011-12-21,2019-12-23,Consumer Discretionary,snapshot 2018-04
+TRMB,Trimble,2021-01-21,,Information Technology,snapshot 2026-12
+TROW,T. Rowe Price Associates,1999-10-13,,Financials,snapshot 2026-12
+TRV,The Travelers Companies,2007-02-27,,Financials,snapshot 2026-12
+TSCO,Tractor Supply,2014-01-24,,Consumer Discretionary,snapshot 2026-12
+TSLA,Tesla,2020-12-21,,Consumer Discretionary,snapshot 2026-12
+TSN,Tyson Foods,2005-08-11,,Consumer Staples,snapshot 2026-12
+TSO,Tesoro,2007-09-27,2017-08-01,Energy,snapshot 2017-03
+TSS,Total System Services,2008-01-02,2019-09-23,Information Technology,snapshot 2018-04
+TT,Trane Technologies,2020-03-03,,Industrials,snapshot 2026-12
+TTD,The Trade Desk,2025-07-18,2026-09-21,Communication Services,snapshot 2026-08
+TTWO,Take-Two Interactive,2018-03-19,,Communication Services,snapshot 2026-12
+TWC,Time Warner Cable,2009-03-30,2016-05-18,Consumer Discretionary,snapshot 2016-02
+TWLO,Twilio,2026-10-06,,Information Technology,snapshot 2026-12
+TWTR,Twitter,2018-06-07,2022-11-01,Communication Services,snapshot 2021-10
+TWX,Time Warner,2003-10-16,2018-06-20,Consumer Discretionary,snapshot 2018-04
+TXN,Texas Instruments,1996-01-02,,Information Technology,snapshot 2026-12
+TXT,Textron,1996-01-02,,Industrials,snapshot 2026-12
+TYC,Tyco International,2010-08-27,2016-09-06,Industrials,snapshot 2016-07
+TYL,Tyler Technologies,2020-06-22,,Information Technology,snapshot 2026-12
+UA,Under Armour,2014-05-01,2022-06-21,Consumer Discretionary,snapshot 2021-10
+UA.C,Under Armour (Class C),2016-04-08,2016-12-07,Consumer Discretionary,manual
+UAA,Under Armour (Class A),2016-12-07,2022-06-21,Consumer Discretionary,snapshot 2021-10
+UAL,United Continental Holdings,2015-09-03,,Industrials,snapshot 2026-12
+UBER,Uber,2023-12-18,,Industrials,snapshot 2026-12
+UDR,UDR,2016-03-07,,Real Estate,snapshot 2026-12
+UHS,Universal Health Services,2014-09-22,,Health Care,snapshot 2026-12
+ULTA,Ulta Salon Cosmetics & Fragrance,2016-04-18,,Consumer Discretionary,snapshot 2026-12
+UNH,UnitedHealth Group,1996-01-02,,Health Care,snapshot 2026-12
+UNM,Unum,1996-01-02,2021-09-20,Financials,snapshot 2021-08
+UNP,Union Pacific Corporation,1996-01-02,,Industrials,snapshot 2026-12
+UPS,United Parcel Service,2002-07-22,,Industrials,snapshot 2026-12
+URBN,Urban Outfitters,2010-02-08,2017-03-20,Consumer Discretionary,snapshot 2017-03
+URI,United Rentals,2014-09-22,,Industrials,snapshot 2026-12
+USB,U.S. Bancorp,2001-02-27,,Financials,snapshot 2026-12
+UTX,United Technologies,1996-01-02,2020-04-03,Industrials,snapshot 2018-04
+V,Visa,2009-12-21,,Financials,snapshot 2026-12
+VAR,Varian Medical Systems,2007-02-12,2021-04-20,Health Care,snapshot 2021-03
+VEEV,Veeva Systems,2026-05-07,,Health Care,snapshot 2026-12
+VFC,VF Corporation,1996-01-02,2024-04-03,Consumer Discretionary,snapshot 2024-03
+VIAB,Viacom,2011-12-01,2019-12-05,Consumer Discretionary,snapshot 2018-04
+VIAC,ViacomCBS,2019-12-05,2022-02-17,Communication Services,snapshot 2021-10
+VICI,Vici Properties,2022-06-08,,Real Estate,snapshot 2026-12
+VLO,Valero Energy,2004-04-29,,Energy,snapshot 2026-12
+VLTO,Veralto,2023-10-02,,Industrials,snapshot 2026-12
+VMC,Vulcan Materials,1999-07-01,,Materials,snapshot 2026-12
+VMRK,Vivmark Residential,2026-08-18,,Real Estate,snapshot 2026-12
+VNO,Vornado Realty Trust,2005-08-12,2023-01-05,Real Estate,snapshot 2022-12
+VNT,Vontier,2020-10-09,2021-03-22,Information Technology,snapshot 2021-02
+VRSK,Verisk Analytics,2015-10-08,,Industrials,snapshot 2026-12
+VRSN,VeriSign,2006-02-01,,Information Technology,snapshot 2026-12
+VRT,Vertiv,2026-03-23,,Industrials,snapshot 2026-12
+VRTX,Vertex Pharmaceuticals,2013-09-23,,Health Care,snapshot 2026-12
+VST,Vistra,2024-05-08,,Utilities,snapshot 2026-12
+VTR,Ventas,2009-03-04,,Real Estate,snapshot 2026-12
+VTRS,Viatris,2020-11-17,,Health Care,snapshot 2026-12
+VYLR,Vylor,2026-10-01,,Consumer Staples,snapshot 2026-12
+VZ,Verizon Communications,2000-07-03,,Communication Services,snapshot 2026-12
+WAB,Wabtec,2019-02-27,,Industrials,snapshot 2026-12
+WAT,Waters Corporation,2002-01-02,,Health Care,snapshot 2026-12
+WBA,Walgreens Boots Alliance,2014-12-31,2025-08-28,Consumer Staples,snapshot 2025-08
+WBD,Warner Bros. Discovery,2022-04-11,2026-10-06,Communication Services,snapshot 2026-09
+WCG,WellCare,2018-09-17,2020-01-28,Health Care,manual
+WDAY,"Workday, Inc.",2024-12-23,,Information Technology,snapshot 2026-12
+WDC,Western Digital,2009-07-01,,Information Technology,snapshot 2026-12
+WEC,Wisconsin Energy,2008-10-31,,Utilities,snapshot 2026-12
+WELL,Welltower,2018-02-28,,Real Estate,snapshot 2026-12
+WFC,Wells Fargo,1996-01-02,,Financials,snapshot 2026-12
+WFM,Whole Foods Market,2011-05-06,2017-08-29,Consumer Staples,snapshot 2017-03
+WHR,Whirlpool Corporation,1996-01-02,2024-03-18,Consumer Discretionary,snapshot 2024-02
+WIN,Windstream,2006-07-18,2015-04-07,Communication Services,snapshot 2015-07
+WLTW,Willis Towers Watson,2016-01-05,2022-01-10,Financials,snapshot 2021-10
+WM,Waste Management,2009-08-05,,Industrials,snapshot 2026-12
+WMB,Williams Companies,1996-01-02,,Energy,snapshot 2026-12
+WMT,Walmart,1996-01-02,,Consumer Staples,snapshot 2026-12
+WRB,W. R. Berkley Corporation,2019-12-05,,Financials,snapshot 2026-12
+WRK,WestRock,2015-07-02,2024-07-08,Materials,snapshot 2024-06
+WSM,"Williams-Sonoma, Inc.",2025-03-24,,Consumer Discretionary,snapshot 2026-12
+WST,West Pharmaceutical Services,2020-05-22,,Health Care,snapshot 2026-12
+WTW,Willis Towers Watson,2022-01-10,,Financials,snapshot 2026-12
+WU,Western Union,2006-10-02,2021-12-20,Information Technology,snapshot 2021-10
+WY,Weyerhaeuser,1996-01-02,,Real Estate,snapshot 2026-12
+WYN,Wyndham Worldwide,2006-08-01,2018-05-31,Consumer Discretionary,snapshot 2018-04
+WYNN,Wynn Resorts,2008-11-14,,Consumer Discretionary,snapshot 2026-12
+XEC,Cimarex Energy,2014-06-23,2020-03-03,Energy,snapshot 2018-04
+XEL,Xcel Energy,2000-08-21,,Utilities,snapshot 2026-12
+XL,XL Capital,2001-09-04,2018-09-17,Financials,snapshot 2018-04
+XLNX,Xilinx,1999-11-08,2022-02-15,Information Technology,snapshot 2021-10
+XOM,Exxon Mobil,1999-12-01,,Energy,snapshot 2026-12
+XRAY,Dentsply International,2008-11-14,2024-04-03,Health Care,snapshot 2024-03
+XRX,Xerox,1996-01-02,2021-03-22,Information Technology,snapshot 2021-02
+XYL,Xylem,2011-11-01,,Industrials,snapshot 2026-12
+XYZ,"Block, Inc.",2025-07-23,,Financials,snapshot 2026-12
+YHOO,Yahoo!,1999-12-08,2017-06-19,Information Technology,snapshot 2017-03
+YUM,Tricon Global Restaurants,1997-10-07,,Consumer Discretionary,snapshot 2026-12
+ZBH,Zimmer Biomet Holdings,2015-06-29,,Health Care,snapshot 2026-12
+ZBRA,Zebra Technologies,2019-12-23,,Information Technology,snapshot 2026-12
+ZION,Zions Bancorporation,2001-06-25,2024-03-18,Financials,snapshot 2024-02
+ZMH,Zimmer Holdings,2001-08-07,2015-06-29,Health Care,snapshot 2015-07
+ZTS,Zoetis,2013-06-24,,Health Care,snapshot 2026-12
