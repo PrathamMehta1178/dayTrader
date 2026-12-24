@@ -113,3 +113,47 @@ def topk(
     rep, rows = run_topk(name, [int(x) for x in ks.split(",") if x.strip()], target=target,
                          progress=lambda m: console.print(f"[dim]{m}[/]"))
     print_topk(rep, rows, console)
+
+
+@app.command()
+def news(
+    symbols: str = typer.Option("", help="Comma-separated; defaults to the research universe (+ R8's S&P 500 list if given)"),
+    start_year: int = typer.Option(2016, help="First calendar year"),
+) -> None:
+    """R9: download Alpaca news headlines (metadata only) per symbol and year; resumable."""
+    from ..data.news import coverage, download
+    from .universe import load_universe
+
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or load_universe()
+    download(syms, start_year=start_year, progress=lambda m: print(m, flush=True))
+    print(coverage(syms).to_string(), flush=True)
+
+
+@app.command()
+def edgar(
+    symbols: str = typer.Option("", help="Comma-separated; defaults to the research universe"),
+) -> None:
+    """R9: download SEC EDGAR 8-K filing times and items per symbol (the historical catalyst source)."""
+    from ..data.edgar import download_8k
+    from .universe import load_universe
+
+    syms = [x.strip().upper() for x in symbols.split(",") if x.strip()] or load_universe()
+    download_8k(syms, progress=lambda m: print(m, flush=True))
+
+
+@app.command()
+def r9(
+    stage: str = typer.Argument("all", help="discovery | check | confirm | all"),
+    out: str = typer.Option("", help="Also write the markdown report to this file"),
+    workers: int = typer.Option(2, help="Processes for the minute-bar ORB dataset (dev)"),
+) -> None:
+    """R9 (issue #73): run the pre-registered stocks-in-play tests and print the markdown report."""
+    from pathlib import Path
+
+    from .r9 import run_stage
+
+    t0 = time.time()
+    md = run_stage(stage, workers=workers, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")

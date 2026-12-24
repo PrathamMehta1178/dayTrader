@@ -232,3 +232,26 @@ T5 grid (109 names, dev; beta-adjusted excess bps, week CI; none picked):
   does not justify the one-time look. R6b kept as plumbing: bps columns and exit kinds on daily
   rows, `research/r6b.py` (same-window market adjustment, week-clustered CIs), the pre-dev daily
   archive (`data.daily.get_daily_bars_archive`, 2016..2023-12-29).
+
+### R9 pre-registration (stocks in play, issue #73; written 2026-12-24 before any R9 run)
+Full text, grid and rules: `backend/daytrader/research/exp_r9.py`. Run with `daytrader research r9 all`.
+- **Periods:** discovery 2016-01-04..2021-12-31 (the only place anything is chosen), check
+  2022-01-03..2023-12-29 and confirmation (dev) 2024-01-02..2026-09-30 with frozen picks. Holdout untouched.
+- **Data calls:** Alpaca's free news API returns nothing before 2026-04-29 (one source, fiscal.ai), so
+  historical catalysts come from SEC EDGAR 8-K filings with exact acceptance times (`data/edgar.py`):
+  "news" = any 8-K in the 18 h before the decision, "earnings" = Item 2.02 since the prior close. Alpaca
+  headlines (`data/news.py`) are cached and used for a 2026-04-29..09-30 diagnostic. Universe: the 109
+  research names minus SPY/QQQ/IWM (R8's S&P 500 module was not available). Minute bars exist only for dev,
+  so H1/H3 run on dev only; H2/H4 use daily bars on all periods.
+- **H1** ORB + R1 cost floor on in-play names (|gap| >= 2% AND 8-K news AND first-5-min relvol >= 2; also
+  without the news condition) vs all names. **H2** gap continuation vs fade, {news, no news} x {2-4%, 4-8%,
+  >= 8%}, open entry, 1 ADR stop, exit at the close (12 cells). **H3** top 3 scanner names a day, ORB, first
+  3 trades a day. **H4** post-earnings drift: earnings gap >= 2%, MOC or next-open entry, exit 1-3 closes
+  later, vs SPY over the same window (6 cells).
+- **Selection/verdict:** H2/H4 pick = highest discovery net bps among cells with >= 300 trades; a lead must
+  pass the success bar on discovery, be positive with CI > 0 on check, pass the bar on dev (and beat SPY
+  for H4/H2). The bar adds a Bonferroni-adjusted lower bound over all **25** R9 configs. Otherwise: no edge,
+  stop.
+- **Predictions:** H1 a few hundredths of R better than all-names ORB, below +0.10R; H2 within +-10 bps,
+  news leaning continuation, no-news leaning fade; H3 between orb-all and H1; H4 +5..+25 bps net with
+  excess vs SPY CI including 0.
