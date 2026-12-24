@@ -77,7 +77,7 @@ def daily_features(daily: pd.DataFrame) -> pd.DataFrame:
     out["gap_pct"] = (daily["open"] / prev_close - 1) * 100
     rng = (daily["high"] - daily["low"]) / daily["close"] * 100
     out["adr_pct"] = rng.rolling(ADR_DAYS, min_periods=5).mean().shift(1)
-    out["gap_adr"] = out["gap_pct"].abs() / out["adr_pct"]
+    out["gap_adr"] = out["gap_pct"].abs() / out["adr_pct"].where(out["adr_pct"] > 0)  # flat (no-trade) history: NaN
     out["prev_day"] = pd.Series(daily.index, index=daily.index).shift(1)
     return out
 

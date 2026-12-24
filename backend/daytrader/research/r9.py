@@ -123,13 +123,30 @@ def gap_bucket_mask(gap_abs: pd.Series, lo: float, hi: float | None) -> np.ndarr
     return m.to_numpy()
 
 
+def _minute_ohlc(sym: str, day: pd.Timestamp, frm: time) -> tuple[float, float, float] | None:
+    """(open of the first bar starting at/after `frm`, high and low of the bars from there on)."""
+    from ..data.historical import get_bars
+
+    b = get_bars(sym, day.date(), day.date())
+    b = b[b.index.time >= frm] if len(b) else b
+    if b.empty:
+        return None
+    return float(b["open"].iat[0]), float(b["high"].max()), float(b["low"].min())
+
+
 def gap_dataset(
     mode: str, news: str, bucket: tuple[float, float | None], start: date, end: date,
     stop_adr: float = 1.0, draws: int = 3, scan: pd.DataFrame | None = None, frames: dict | None = None,
+    entry_minute: time | None = None,
 ) -> pd.DataFrame:
+    """entry_minute (H2 execution check, minute bars only): enter at the open of the first 1-min bar
+    starting at that time instead of the official open; the stop is checked on the bars from there on;
+    exit at the official close."""
     """H2 rows. mode 'cont' | 'fade'; news 'news' (8-K in the 18 h before 09:30) | 'nonews' | 'any'."""
     scan = load_scan("open") if scan is None else scan
-    s = scan[_period_mask(scan["day"], start, end) & scan["adr_pct"].notna() & gap_bucket_mask(scan["gap_pct"].abs(), *bucket)]
+    # adr_pct > 0: data guard added after the first run (SMCI's 2018-09..2020-01 OTC period has flat
+    # bars, ADR 0, so a 1-ADR stop is zero risk and R is infinite; one row, in two unpicked cells)
+    s = scan[_period_mask(scan["day"], start, end) & (scan["adr_pct"] > 0) & gap_bucket_mask(scan["gap_pct"].abs(), *bucket)]
     if news == "news":
         s = s[s["news_8k"] >= 1]
     elif news == "nonews":
@@ -142,8 +159,15 @@ def gap_dataset(
         o, h, lo, c = (df[k].to_numpy(dtype=float) for k in ("open", "high", "low", "close"))
         pos = df.index.get_indexer(pd.DatetimeIndex(g["day"]))
         rng = np.random.default_rng(zlib.crc32(f"{sym}{mode}{news}{bucket}".encode()))
+        if entry_minute is not None:
+            o, h, lo = o.copy(), h.copy(), lo.copy()
+            need = set(pos[pos >= 0])
+            need |= {j for i in need for j in range(i + 1, min(i + BASELINE_WINDOW, len(df) - 1) + 1)}
+            for j in need:
+                m = _minute_ohlc(sym, df.index[j], entry_minute)
+                o[j], h[j], lo[j] = m if m is not None else (np.nan, np.nan, np.nan)
         for (_, r), i in zip(g.iterrows(), pos):
-            if i < 0:
+            if i < 0 or not np.isfinite(o[i]):
                 continue
             up = r["gap_pct"] > 0
             side = ("long" if up else "short") if mode == "cont" else ("short" if up else "long")
@@ -156,6 +180,8 @@ def gap_dataset(
             hi_i = min(i + BASELINE_WINDOW, len(df) - 1)
             if hi_i > i:
                 for j in rng.integers(i + 1, hi_i + 1, size=draws):
+                    if not np.isfinite(o[j]):
+                        continue
                     rk = risk / o[i] * o[j]
                     bf, bp, _ = sim_open_to_close(side, o[j], h[j], lo[j], c[j], rk, slip)
                     b_r.append(_pnl(side, bf, bp) / rk)
@@ -418,6 +444,8 @@ def describe(ds: pd.DataFrame, n_configs: int, market: bool = False) -> dict:
     }
     if "baseline_net_r" in t:
         d["edge_r"] = boot((t["net_r"] - t["baseline_net_r"]).to_numpy(float), days)
+    if "baseline_net_r" in t and "baseline_net_bps" not in t:  # intraday rows: same stop fraction as the setup
+        t = t.assign(baseline_net_bps=t["baseline_net_r"] * (t["entry"] - t["stop"]).abs() / t["entry"] * 1e4)
     if "baseline_net_bps" in t:
         d["edge_bps"] = boot((t["net_bps"] - t["baseline_net_bps"]).to_numpy(float), days)
     if market and "excess_beta_bps" in t:
@@ -503,7 +531,8 @@ def _run_logged(name: str, workers: int, progress=None, log: bool = True) -> pd.
     return ds
 
 
-def run_stage(stage: str, workers: int = 2, progress: Callable[[str], None] | None = None) -> str:
+def run_stage(stage: str, workers: int = 2, progress: Callable[[str], None] | None = None, log: bool = True) -> str:
+    """Run (or, with log=False, only re-summarize from the cached datasets) the R9 stages."""
     from . import exp_r9 as X
 
     n = X.N_CONFIGS
@@ -516,7 +545,7 @@ def run_stage(stage: str, workers: int = 2, progress: Callable[[str], None] | No
     for st in stages:
         if st == "discovery" or not disc:
             for key in list(X.H2_CELLS) + list(X.H4_CELLS):
-                ds = _run_logged(X.exp_name(key, "discovery"), workers, progress, log=st == "discovery")
+                ds = _run_logged(X.exp_name(key, "discovery"), workers, progress, log=log and st == "discovery")
                 disc[key] = describe(add_market(ds, minute=False), n, market=True)
         if st == "discovery":
             md += ["### H2 discovery (2016-2021, daily bars, all 12 cells)", "", header_md(True)]
@@ -532,23 +561,28 @@ def run_stage(stage: str, workers: int = 2, progress: Callable[[str], None] | No
                 if key is None:
                     md.append(f"| {hyp}: no eligible cell | |")
                     continue
-                ds = _run_logged(X.exp_name(key, st), workers, progress)
+                ds = _run_logged(X.exp_name(key, st), workers, progress, log=log)
                 md.append(row_md(f"{hyp} {key}", describe(add_market(ds, minute=(st == "confirm")), n, market=True), True))
             md.append("")
+            h2 = X.select(disc, X.H2_CELLS)
+            if st == "confirm" and h2 is not None and X.passed_check(h2):
+                ds = _run_logged(X.H2X_NAME, workers, progress, log=log)
+                md += ["H2 execution check (pre-registered, runs because the H2 pick passed check): entry at the 09:31 bar open", "",
+                       header_md(True), row_md(f"H2x {h2} 09:31 entry", describe(add_market(ds, minute=True), n, market=True), True), ""]
             if st == "confirm":
-                md += run_minute(workers, progress, n)
+                md += run_minute(workers, progress, n, log)
     return "\n".join(md)
 
 
-def run_minute(workers: int, progress, n: int) -> list[str]:
+def run_minute(workers: int, progress, n: int, log: bool = True) -> list[str]:
     """H1 and H3 on the dev minute cache."""
     from . import exp_r9 as X
 
     md = ["### H1 / H3: ORB (R1 cost-floor stop) on dev minute bars", "", header_md(False)]
     for name, label in X.MINUTE_EXPERIMENTS:
-        ds = _run_logged(name, workers, progress)
+        ds = _run_logged(name, workers, progress, log=log)
         md.append(row_md(label, describe(ds, n)))
-    top = _run_logged(X.H3_NAME, workers, progress)
+    top = _run_logged(X.H3_NAME, workers, progress, log=False)
     trades, m = portfolio_topk(top, 3)
     md += ["", f"H3 portfolio (backtest._simulate_portfolio, BacktestConfig(max_trades_per_day=3, max_open_positions=3)): "
            f"{m['trades']} trades, avg R {m['avg_r']:+.3f}, win {m['win_rate']:.0%}, return {m['total_return_pct']:+.1f}%, "

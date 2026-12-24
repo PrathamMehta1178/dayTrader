@@ -146,6 +146,7 @@ def r9(
     stage: str = typer.Argument("all", help="discovery | check | confirm | all"),
     out: str = typer.Option("", help="Also write the markdown report to this file"),
     workers: int = typer.Option(2, help="Processes for the minute-bar ORB dataset (dev)"),
+    no_log: bool = typer.Option(False, "--no-log", help="Only re-summarize cached datasets; append nothing to docs/experiments.csv"),
 ) -> None:
     """R9 (issue #73): run the pre-registered stocks-in-play tests and print the markdown report."""
     from pathlib import Path
@@ -153,7 +154,7 @@ def r9(
     from .r9 import run_stage
 
     t0 = time.time()
-    md = run_stage(stage, workers=workers, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+    md = run_stage(stage, workers=workers, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")

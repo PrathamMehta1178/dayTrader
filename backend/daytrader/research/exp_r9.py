@@ -88,6 +88,17 @@ SELECTION (discovery only) AND VERDICT RULES
 
 CONFIGS COUNTED: 12 (H2) + 6 (H4) + 1 (orb-all) + 3 (H1a-c) + 1 (H1 complement) + 1 (H3) + 1
 (H2 execution check, counted even if never run) = 25. The adjusted bar uses Bonferroni over 25.
+
+RESULTS (2026-12-24, added after the runs; details in docs/RESEARCH.md "R9 summary")
+H2: discovery pick cont/news/4-8%: +0.071R (+1.3 bps net); check +0.144R [+0.0003, +0.298] on 237
+    trades (so the execution check ran); dev -0.066R (-19 bps); 09:31 entry on dev -0.015R (-7 bps).
+H4: discovery pick open/3d: +0.039R [+0.007, +0.069], +40 bps, excess vs SPY +23 [+2.5, +43.5];
+    check +0.001R (-19 bps); dev +0.018R (+19 bps), excess +22 [-9, +50].
+H1: orb-all -0.037R (-4.7 bps); H1a -0.076R on 168 trades; H1b -0.044R (-3.4 bps; gross +2.8 vs
+    cost 6.2); H1c +0.071R on 53 trades. H3 -0.068R (-9.5 bps).
+No adjusted lower bound above 0 anywhere. Verdict by the rules above: NO EDGE. No holdout look.
+Bug fix after the first run (does not change any pick): sessions with zero ADR are skipped in H2
+(one SMCI row in its 2018-20 OTC period had a zero stop and infinite R; two unpicked cells re-run).
 """
 
 from __future__ import annotations
@@ -218,3 +229,34 @@ MINUTE_EXPERIMENTS = [
     ("r9-h1-not", "not in play (H1b complement)"),
     (H3_NAME, "H3 top 3 a day, first 3 trades"),
 ]
+
+
+# ---------------------------------------------------------------------------------------------
+# H2 execution check (pre-registered above; implemented after the run showed the H2 pick passed
+# check: net R +0.144 with the day CI [+0.0003, +0.298] on 237 trades). Same cell, dev only, entry at
+# the 09:31 bar open instead of the official open (the gap is fully known by then).
+# ---------------------------------------------------------------------------------------------
+H2X_CELL = "h2-cont-news-g4-8"
+H2X_NAME = "r9-h2x-cont-news-g4-8-0931-dev"
+
+
+def passed_check(key: str) -> bool:
+    """The check-period rule for a discovery pick: net R > 0 with the day-bootstrap CI above 0."""
+    from .experiments import REGISTRY, load_or_build
+    from .r9 import describe
+
+    d = describe(load_or_build(REGISTRY[exp_name(key, "check")]), N_CONFIGS)
+    return d.get("trades", 0) > 0 and d["net_r"]["avg"] > 0 and d["net_r"]["lo"] > 0
+
+
+def _h2x_builder(e, workers: int = 1, progress=None):
+    from datetime import time
+
+    from .r9 import gap_dataset
+
+    m, n, b = H2_CELLS[H2X_CELL]
+    return gap_dataset(m, n, b, e.start, e.end, entry_minute=time(9, 31))
+
+
+register(Experiment(H2X_NAME, "R9 H2 execution check: h2-cont-news-g4-8 on dev, entry at the 09:31 bar open",
+                    start=DEV[0], end=DEV[1], builder=_h2x_builder, tags=["r9", "daily", "h2", "minute"]))
