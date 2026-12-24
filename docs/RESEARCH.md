@@ -383,3 +383,29 @@ uses a Bonferroni z of 3.09. Universe: 106 research names (no ETFs). R8's S&P 50
   premarket volume. Given H1's dev result (same net as all names), none of these is likely to change
   the verdict. Kept as plumbing: `data/news.py`, `data/edgar.py`, `research/inplay.py` (the scanner, ready
   to be the live watchlist if a strategy ever needs one), and `research/r9.py`.
+
+### R10 pre-registration (cross-sectional residual signals + daily basket, issue #75; written 2026-12-24 before any R10 result)
+Full text, signal list with signs, rules and predictions: `backend/daytrader/research/exp_r10.py`.
+- **What changes:** forecast-first instead of setup-first. Every point-in-time S&P 500 member is
+  scored at fixed decision times (09:45, 15:30, the close via 15:55 prices) and the target is the
+  **residual** return: r - beta x SPY (60 prior sessions) - the leave-one-out sector mean.
+  Horizons: i0945 (09:46 -> 15:55), i1530 (15:31 -> 15:55), d1 (close -> next close), d5 (close -> close in 5).
+- **Periods:** discovery 2016-01-04..2021-12-31 (all choices), check 2022-01-03..2023-12-29 and
+  confirmation 2024-01-02..2026-09-30 frozen. Holdout never loaded; no `--final`.
+- **Signals (12, signed, ranked within the day):** rev1d, rev5d, secrev1d (reversal), imom (prior close ->
+  10:00, i1530 only), seas (same-window seasonality, intraday only), tow (intraday minus overnight, 20 d),
+  mom12_1, indmom (sector 6 m), lowvol (60 d), lowbeta, pead (EDGAR 8-K Item 2.02 reaction, 20 d), abvol.
+  43 (signal, horizon) cells.
+- **Step A:** daily Spearman IC, Newey-West t (lags = horizon + 5), Holm over 43 cells, one-sided in the
+  registered direction; survivors at Holm p < 0.05.
+- **Step B:** (a) equal-weight composite of survivors per horizon; (b) ridge on all ranks, walk-forward,
+  refit yearly, embargo horizon + 1. (b) kept only if it beats (a) on check IC (one extra look).
+- **Step C:** 10 long / 10 short, equal weight, dollar-neutral, <= 3 names per sector per side;
+  intraday baskets daily; d1/d5 roll at the close with a hold band chosen on discovery from
+  {10, 20, 30}%. Costs: `DEFAULT_COST.slippage_bps(1-min ATR%)` on every entry and exit + 0.5%/yr borrow on
+  shorts. 8 basket configs (N for the deflated Sharpe).
+- **Pass bar (per final basket):** confirmation net Sharpe >= 1.0 with CI lower bound > 0; net positive in
+  check and confirmation; >= 60% months positive; net positive at 2x costs; deflated Sharpe prob > 0.95.
+- **Predictions:** 2-6 Holm survivors, mostly reversal at d1/d5 (IC +0.01..+0.03); intraday cells mostly fail;
+  indmom ~0 by construction; the d1 basket grosses +3..+10 bps a day against 4-8 bps of costs; intraday
+  baskets lose; no basket passes.
