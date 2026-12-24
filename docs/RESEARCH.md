@@ -143,6 +143,12 @@ is today's liquid names).
 | 2026-12-23 | R6b T5 grid rsi<15: open / moc / moc2 | 3,222 / 3,094 / 3,121 | +0.048 / +0.064 / +0.049 | +0.036 / +0.044 / +0.038 | beta-adj excess -5 / -1 / -4 bps |
 | 2026-12-23 | R6b T2 r6b-idx-moc / r6b-idx-open (SPY, QQQ, IWM, DIA, dev, 20 draws) | 120 / 128 | +0.210 [+0.085, +0.330] / +0.164 [+0.072, +0.259] | +0.160 [+0.030, +0.285] / +0.132 [+0.048, +0.216] | net +65 / +58 bps but SPY same window +63 / +57: excess vs SPY ~0 |
 | 2026-12-23 | R6b T3 r6b-idxhist-rsi5 / 10 / 15 (4 indices, archive 2016-11..2023-12, next open) | 134 / 241 / 342 | +0.013 / +0.007 / +0.024, all CIs include 0 | +0.030 / +0.009 / +0.043, all CIs include 0 | net +15 / +7 / +10 bps (cost 10); rsi10 edge vs random +5.5 bps [-22, +28]; the dev-period index edge does not replicate |
+| 2026-12-24 | R9 H2 gap cont/fade, 12 cells (discovery 2016-21, daily bars, 106 names) | 282-6,607 a cell | -0.193 to +0.175; best eligible pick cont/news/4-8% +0.071 [-0.012, +0.160] | edge vs random -51 to +19 bps, no CI above 0 | net -94 to +12.5 bps; no-news continuation loses badly; adj. lo < 0 everywhere |
+| 2026-12-24 | R9 H2 pick (cont, 8-K news, gap 4-8%): check 2022-23 / dev | 237 / 405 | +0.144 [+0.000, +0.298] / -0.066 [-0.164, +0.036] | +60 / -6 bps | net +46 / -19 bps; 09:31-entry execution check on dev -0.015R (-7 bps) |
+| 2026-12-24 | R9 H4 post-earnings drift, 6 cells (discovery) | 1,211 each | +0.014 to +0.039; pick open entry, 3-day hold +0.039 [+0.007, +0.069] | +41 bps [+11, +71] | net +40 bps, excess vs SPY +23 [+2.5, +43.5]; adj. lo -0.008 |
+| 2026-12-24 | R9 H4 pick (open entry, 3 days): check / dev | 586 / 868 | +0.001 [-0.040, +0.045] / +0.018 [-0.013, +0.051] | -5 / +29 bps | net -19 / +19 bps; excess vs SPY -16 / +22, CIs include 0 |
+| 2026-12-24 | R9 H1 ORB + cost floor, dev: all 106 names / H1a in play + 8-K / H1b gap + relvol | 6,541 / 168 / 786 | -0.037 [-0.072, -0.000] / -0.076 [-0.205, +0.065] / -0.044 [-0.140, +0.063] | -0.2 / +0.2 / +0.9 bps | gross -0.1 / -3.2 / +2.8 bps vs cost 4.7 / 6.4 / 6.2 |
+| 2026-12-24 | R9 H3 top 3 scanner names a day, ORB, first 3 trades (dev) | 623 | -0.068 [-0.139, +0.007] | -5.3 bps | net -9.5 bps; portfolio (max 3/day) -0.065R, -18.8% |
 
 ### R1 summary (stops, exits, timeframe, issue #42)
 - **Wider stops look better in R only because of how R is measured.** In basis points of position value,
@@ -305,3 +311,75 @@ essentially gone. 306 configs logged in `docs/experiments.csv`; Bonferroni bar o
   `research sp500-download`), the full S&P 500 in the dev cache, `FastLabeler` (identical to the
   reference labels, ~50x faster), causal behaviour features. Next: the industry-style round
   (cross-sectional residual signals on a fixed clock, intraday and multi-day) can reuse all of it.
+
+### R9 pre-registration (stocks in play, issue #73; written 2026-12-24 before any R9 run)
+Full text, grid and rules: `backend/daytrader/research/exp_r9.py`. Run with `daytrader research r9 all`.
+- **Periods:** discovery 2016-01-04..2021-12-31 (the only place anything is chosen), check
+  2022-01-03..2023-12-29 and confirmation (dev) 2024-01-02..2026-09-30 with frozen picks. Holdout untouched.
+- **Data calls:** Alpaca's free news API returns nothing before 2026-04-29 (one source, fiscal.ai), so
+  historical catalysts come from SEC EDGAR 8-K filings with exact acceptance times (`data/edgar.py`):
+  "news" = any 8-K in the 18 h before the decision, "earnings" = Item 2.02 since the prior close. Alpaca
+  headlines (`data/news.py`) are cached and used for a 2026-04-29..09-30 diagnostic. Universe: the 109
+  research names minus SPY/QQQ/IWM (R8's S&P 500 module was not available). Minute bars exist only for dev,
+  so H1/H3 run on dev only; H2/H4 use daily bars on all periods.
+- **H1** ORB + R1 cost floor on in-play names (|gap| >= 2% AND 8-K news AND first-5-min relvol >= 2; also
+  without the news condition) vs all names. **H2** gap continuation vs fade, {news, no news} x {2-4%, 4-8%,
+  >= 8%}, open entry, 1 ADR stop, exit at the close (12 cells). **H3** top 3 scanner names a day, ORB, first
+  3 trades a day. **H4** post-earnings drift: earnings gap >= 2%, MOC or next-open entry, exit 1-3 closes
+  later, vs SPY over the same window (6 cells).
+- **Selection/verdict:** H2/H4 pick = highest discovery net bps among cells with >= 300 trades; a lead must
+  pass the success bar on discovery, be positive with CI > 0 on check, pass the bar on dev (and beat SPY
+  for H4/H2). The bar adds a Bonferroni-adjusted lower bound over all **25** R9 configs. Otherwise: no edge,
+  stop.
+- **Predictions:** H1 a few hundredths of R better than all-names ORB, below +0.10R; H2 within +-10 bps,
+  news leaning continuation, no-news leaning fade; H3 between orb-all and H1; H4 +5..+25 bps net with
+  excess vs SPY CI including 0.
+
+### R9 summary (stocks in play, issue #73)
+Pre-registered in `research/exp_r9.py` (commit 804ac0a, before any run; earnings-headline rule fixed in
+3caa9c4, also before any run). Run with `daytrader research r9 all`. 25 configs counted; the adjusted bar
+uses a Bonferroni z of 3.09. Universe: 106 research names (no ETFs). R8's S&P 500 list was not available.
+
+| hypothesis / config | period | trades | net R [95% CI] | adj. lo R | bps gross / cost / net | beta-adj excess vs SPY bps [CI, week] | months + | half-years + |
+|---|---|---|---|---|---|---|---|---|
+| H2 pick: continuation, 8-K news, gap 4-8% | discovery 2016-21 | 545 | +0.071 [-0.012, +0.160] | -0.064 | +11.3 / 10.0 / +1.3 | -8.8 [-33.9, +14.9] | 40/71 | 9/12 |
+| | check 2022-23 | 237 | +0.144 [+0.000, +0.298] | -0.095 | +56.0 / 10.0 / +46.0 | +38.9 [-7.3, +84.5] | 14/24 | 3/4 |
+| | dev 2024-26 | 405 | -0.066 [-0.164, +0.036] | -0.224 | -9.0 / 10.0 / -19.0 | -17.1 [-51.0, +19.1] | 12/33 | 2/6 |
+| | dev, 09:31 entry (execution check) | 405 | -0.015 [-0.118, +0.087] | -0.176 | +2.9 / 10.0 / -7.1 | -4.6 [-35.3, +27.7] | 14/33 | 4/6 |
+| H4 pick: post-earnings drift, next-open entry, 3-day hold | discovery | 1,211 | +0.039 [+0.007, +0.069] | -0.008 | +50.1 / 10.0 / +40.1 | +22.7 [+2.5, +43.5] | 45/72 | 11/12 |
+| | check | 586 | +0.001 [-0.040, +0.045] | -0.068 | -8.7 / 10.0 / -18.8 | -16.2 [-59.1, +21.3] | 11/24 | 2/4 |
+| | dev | 868 | +0.018 [-0.013, +0.051] | -0.033 | +28.7 / 10.0 / +18.6 | +22.4 [-9.1, +50.2] | 22/33 | 3/6 |
+| H1 ORB + R1 floor, all 106 names | dev | 6,541 | -0.037 [-0.072, -0.000] | -0.094 | -0.1 / 4.7 / -4.7 | n/a | 9/33 | 1/6 |
+| H1a in play (gap >= 2%, 8-K news, relvol5 >= 2) | dev | 168 | -0.076 [-0.205, +0.065] | -0.296 | -3.2 / 6.4 / -9.6 | n/a | 12/33 | 2/6 |
+| H1b in play (gap >= 2%, relvol5 >= 2) | dev | 786 | -0.044 [-0.140, +0.063] | -0.206 | +2.8 / 6.2 / -3.4 | n/a | 11/33 | 3/6 |
+| H1c in play with Alpaca news (diagnostic) | 2026-04-29..09-30 | 53 | +0.071 [-0.214, +0.329] | -0.349 | +12.5 / 5.5 / +7.0 | n/a | 4/6 | 2/2 |
+| H3 top 3 scanner names, first 3 trades a day | dev | 623 | -0.068 [-0.139, +0.007] | -0.181 | -4.1 / 5.4 / -9.5 | n/a | 13/33 | 1/6 |
+
+- **Verdict: no edge** (pre-registered rules). No config passes the success bar in any period, and no
+  adjusted lower bound is above 0. Both discovery picks fail out of sample: the H2 pick barely clears its check
+  (CI lower bound +0.0003R, 237 trades) and then loses on dev; the H4 pick is negative on check. The holdout was not touched.
+- **H1: being in play does not help ORB.** In-play names make about +3 bps gross a trade more than all names
+  (H1b +2.8 vs -0.1), but they also cost more (6.2 vs 4.7 bps: wider 1-minute ranges), so net is the same
+  -3 to -5 bps. With a news (8-K) condition only 168 trades are left. The Alpaca-news version (53 trades in
+  5 months) is too small to read.
+- **H2: no-news gaps do fade, but too little to pay for costs.** Continuation after a gap with no filing loses
+  13-84 bps gross (worse the bigger the gap); fading 2-4% no-news gaps makes +8 bps gross against 10 bps of
+  costs. Gaps with a filing lean to continuation (+11 to +23 bps gross at 4%+ in 2016-21), which reversed
+  in 2024-26. A 1-ADR stop is far inside the range of a gap of 8% or more, so both directions lose there.
+- **H4: the post-earnings drift is real but small and unstable.** The gross drift in the gap direction is
+  +19 to +50 bps over 1-3 days in 2016-21 and +29 bps in 2024-26, but negative in 2022-23 (bear market),
+  and the excess over SPY is about +20 bps with a CI that includes 0 out of sample. That is 0.02-0.04R with
+  a 2.5 ATR stop. This matches the literature (the effect has decayed, and it is weakest in mega-caps).
+- **Prediction check:** H1 came in as predicted (no gain worth having; H1a a few hundred trades at most);
+  H2 mostly as predicted (news leans continuation, no-news leans fade, nothing clears the bar). The exception
+  is big no-news gaps, which lose both ways. H3 came in below orb-all (predicted between). H4 matched (+5 to +25
+  bps net in 2 of 3 periods, excess CI including 0 out of sample).
+- **Data findings:** Alpaca news has no history before 2026-04-29 (20,400 headlines in Apr-Sep 2026, all
+  from fiscal.ai). SEC EDGAR 8-Ks are a usable timestamped catalyst source from 2016: 92% of the 161 Item 2.02
+  filings in May-Sep 2026 have an Alpaca earnings headline within -6/+30 h, a median of 0.6 h after the
+  filing; 98% are filed outside market hours. Earnings-headline rule precision on fresh samples of 50: v1
+  66%, v2 80%, v3 84%. ARM, and SHOP before 2025, file 6-Ks, so EDGAR gives them no catalysts.
+- **Not done:** 2016-23 minute bars (R8's download) for H1/H3 outside dev, the S&P 500 universe, and
+  premarket volume. Given H1's dev result (same net as all names), none of these is likely to change
+  the verdict. Kept as plumbing: `data/news.py`, `data/edgar.py`, `research/inplay.py` (the scanner, ready
+  to be the live watchlist if a strategy ever needs one), and `research/r9.py`.
