@@ -150,6 +150,6 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   need its own pre-registered round.
 - **A second, smaller lead:** R11's pairs trade was slightly positive in all three periods. Much of the 2016-21 gain came
   from a few days in 2020, so only new data can show whether it is real.
-- **The holdout is still unused**, so a future candidate can get one honest final test.
+- **No research round has used the holdout**, so a future candidate can get one honest final test.
 - **The forward test is running:** shadow-mode setups are scored every day in the Journal page, on data none of this
   research saw.
