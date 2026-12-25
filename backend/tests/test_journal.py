@@ -404,10 +404,12 @@ def test_journal_rows_are_deleted_with_their_proposal(sf):
         s.commit()
     from sqlalchemy import delete
 
+    from daytrader.proposals.db import demo_rewrite
     from daytrader.proposals.models import AuditEvent, Proposal
 
     with sf() as s:  # the way scripts/seed_demo.py --clear deletes
-        s.execute(delete(AuditEvent).where(AuditEvent.proposal_id == pid))
-        s.execute(delete(Proposal).where(Proposal.id == pid))
+        with demo_rewrite(s.connection()):
+            s.execute(delete(AuditEvent).where(AuditEvent.proposal_id == pid))
+            s.execute(delete(Proposal).where(Proposal.id == pid))
         s.commit()
         assert s.scalars(select(JournalEntry)).all() == [] and s.scalars(select(HypotheticalOutcome)).all() == []

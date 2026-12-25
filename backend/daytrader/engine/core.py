@@ -5,7 +5,7 @@ each strategy whether a setup fires *at that bar*, and runs every setup through 
 gates, in order:
 
     1. strategy   the strategy is enabled_for_live (EngineConfig.enabled_for_live)
-    2. model      expected net R >= threshold, if a model is configured
+    2. model      model score >= threshold, if a model is configured
     3. risk       risk.evaluate (pending proposals count toward max positions and
                   block a second idea in the same symbol; no entries in the last
                   `no_entry_minutes_before_close` minutes)
@@ -227,7 +227,7 @@ class Engine:
         thr = self.config.min_score if self.config.min_score is not None else res.threshold
         ok = res.expected_r >= thr
         return (
-            Check("model", ok, res.expected_r, f">= {thr} expected net R", f"model {res.model_version}"),
+            Check("model", ok, res.expected_r, f">= {thr} {res.score_label}", f"model {res.model_version}"),
             res,
         )
 

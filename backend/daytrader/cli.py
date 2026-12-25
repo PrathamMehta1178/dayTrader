@@ -101,7 +101,7 @@ def train(
     target: str = typer.Option(
         "gross_cls",
         help="gross_cls (legacy: P(target) -> p*RR-(1-p)), net_cls, net_reg (Huber on net R) "
-        "or net_cls_iso (P(net R>0) + isotonic -> expected net R). net_* exclude the research holdout.",
+        "or net_cls_iso (P(net R>0) + isotonic -> expected net R). All exclude the research holdout.",
     ),
     regime: bool = typer.Option(True, help="net_* targets: include the regime features"),
     augment: bool = typer.Option(False, help="net_* targets: compute regime features for an older dataset first"),
@@ -134,6 +134,8 @@ def train(
         row(f"{strat}: selected", v["selected"])
     console.print(t)
 
+    _print_calibration(report.test_calibration, "target first")
+
     if backtest:
         # Portfolio-level check on the TEST period using the dev-trained model's predictions
         # (out-of-sample), with position limits, next-bar fills and slippage.
@@ -155,6 +157,13 @@ def train(
     if save:
         path = save_model(final, report.to_dict(), dataset)
         console.print(f"Saved model to {path}")
+
+
+def _print_calibration(c: dict | None, event: str) -> None:
+    if c is None:
+        return
+    console.print(f"Calibration on TEST, P({event}): predicted {c['mean_predicted']:.1%}, happened {c['observed']:.1%}; "
+                  f"average gap {c['calibration_error']:.1%}; Brier skill vs base rate {c['skill']:+.3f} (0 = none)")
 
 
 def _train_net(ds: pd.DataFrame, dataset: str, target: str, test_frac: float, save: bool, regime: bool, augment: bool) -> None:
@@ -184,6 +193,7 @@ def _train_net(ds: pd.DataFrame, dataset: str, target: str, test_frac: float, sa
         t.add_row(f"{s}: all", fmt_block(b["all"]), f"{b['all']['hit']:.1%}", "")
         t.add_row(f"{s}: selected", fmt_block(b["selected"]), f"{b['selected']['hit']:.1%}", "")
     console.print(t)
+    _print_calibration(rep.test_calibration, "target first" if target == "gross_cls" else "net R > 0")
     if save:
         final = netr.fit_final(ds, v)
         path = save_model(final, rep.to_dict(), dataset, features=v.features, score_type=target, calibration=rep.iso)

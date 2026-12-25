@@ -31,7 +31,7 @@ This page is the readable version. The full lab notebook is [RESEARCH.md](RESEAR
 | **AUC** | How well a model ranks winners above losers. 0.50 is a coin flip, 1.0 is perfect. |
 | **IC** (information coefficient) | The correlation between a score and the next return across all stocks on a day. +0.02 is small but useful if it's stable. |
 | **Sharpe ratio** | Return divided by its volatility, per year. Above 1 is good. **Deflated Sharpe** discounts it for the number of things tried. |
-| **Holdout** | Data locked away (2026-10-01 onward) and never looked at, kept for one final honest test. |
+| **Holdout** | Data locked away (2026-10-01 onward) for one final honest test. No research round used it, but the first ML model did, before it was locked ([details](#how-we-tested-so-we-couldnt-fool-ourselves)). |
 
 ## How we tested (so we couldn't fool ourselves)
 
@@ -49,7 +49,7 @@ gantt
     Discovery: tune and choose      :2016-01-04, 2021-12-31
     Check: first out-of-sample test  :2022-01-03, 2023-12-29
     Confirmation: frozen rules only  :2024-01-02, 2026-09-30
-    section Never touched
+    section Locked for research
     Locked holdout                   :crit, 2026-10-01, 2026-12-31
 ```
 
@@ -60,7 +60,10 @@ gantt
    positive in at least 2 of 3 months and in every half-year. For R10's baskets: net Sharpe at least 1.0 with the CI
    above 0, and positive at twice the costs.
 
-The holdout was never used. Nothing came close enough to justify the one look it allows.
+No research round used the holdout. Nothing came close enough to justify the one look it allows.
+
+**One exception, from before the lock:** the first ML model (`20261221-150852`) was trained on data through 2026-12-18 and
+tested on 2026-10-08 to 2026-12-18. So for ORB, VWAP reversion and that model, only later trading days are truly unseen.
 
 ## The scorecard
 
@@ -142,6 +145,6 @@ models moved the blue bars a little. None of them moved the blue bars past the o
 - **One lead, not a result:** after R10, hedging the 5-day basket's market exposure with SPY made +11.8 bps a day
   in 2024-26 (Sharpe 1.22), but it lost 5.2 bps a day in 2022-23. It was chosen after seeing the data, so it would
   need its own pre-registered round.
-- **The holdout is still unused**, so a future candidate can get one honest final test.
+- **No research round has used the holdout**, so a future candidate can get one honest final test.
 - **The forward test is running:** shadow-mode setups are scored every day in the Journal page, on data none of this
   research saw.

@@ -1,8 +1,11 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from daytrader.ml import model as model_mod
+from daytrader.ml.calibration import reliability
 from daytrader.ml.dataset import feature_matrix
 from daytrader.ml.features import FEATURES
 from daytrader.ml.model import Scorer, save_model
@@ -63,3 +66,51 @@ def test_scorer_round_trip_and_shap_sums(tmp_path, monkeypatch):
     assert 1 / (1 + np.exp(-logit)) == pytest.approx(res.probability, abs=1e-3)
     d = res.to_dict()
     assert d["score"] == res.expected_r and d["model_version"] == "v1"
+
+
+def test_training_never_sees_the_locked_holdout():
+    ds = synthetic_dataset(n_days=60)
+    late = ds.copy()
+    late["timestamp"] += pd.Timedelta(days=280)  # 2026-10-12 onward
+    late["hit_target"] = 1 - late["hit_target"]  # would change the model if it were read
+    report, final = walk_forward(ds)
+    report2, final2 = walk_forward(pd.concat([ds, late], ignore_index=True))
+    assert report2.test_days == report.test_days and report2.n_rows == report.n_rows
+    assert final2.booster_.model_to_string() == final.booster_.model_to_string()
+    with pytest.raises(ValueError, match="locked holdout"):
+        walk_forward(late)
+
+
+def test_saved_model_records_its_origin_and_detects_tampering(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_mod, "MODEL_DIR", tmp_path)
+    report, final = walk_forward(synthetic_dataset(n_days=40))
+    d = save_model(final, report.to_dict(), "synthetic", version="v1")
+    origin = json.loads((d / "meta.json").read_text())["provenance"]
+    assert origin["params"]["random_state"] == 7 and origin["versions"]["lightgbm"]
+    assert Scorer.load().sha256 == origin["model_sha256"]
+    (d / "model.txt").write_text((d / "model.txt").read_text() + "\n")
+    with pytest.raises(ValueError, match="does not match"):
+        Scorer.load()
+
+
+def test_stored_score_can_be_recomputed_from_its_own_inputs(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_mod, "MODEL_DIR", tmp_path)
+    report, final = walk_forward(synthetic_dataset(n_days=40))
+    save_model(final, report.to_dict(), "synthetic", version="v1")
+    scorer = Scorer.load()
+    feats = {f: 0.123456789 * i for i, f in enumerate(FEATURES)} | {"rsi": float("nan")}
+    first = json.loads(json.dumps(scorer.score_features(feats).to_dict()))
+    assert set(first["inputs"]) == set(FEATURES) and first["inputs"]["rsi"] is None
+    again = scorer.score_features({k: np.nan if v is None else v for k, v in first["inputs"].items()}).to_dict()
+    assert json.loads(json.dumps(again)) == first
+    assert first["score_label"] == "expected R before costs"
+
+
+def test_reliability():
+    rng = np.random.default_rng(0)
+    p = rng.uniform(0.05, 0.95, 20_000)
+    y = rng.random(len(p)) < p
+    good, bad = reliability(p, y), reliability(np.clip(p + 0.3, 0, 1), y)
+    assert good["calibration_error"] < 0.02 and good["skill"] > 0.2
+    assert bad["calibration_error"] > 0.2 and bad["skill"] < good["skill"]
+    assert reliability(np.array([np.nan]), np.array([1.0])) is None

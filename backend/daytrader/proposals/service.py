@@ -311,6 +311,9 @@ def approve(
             expired = True
         else:
             extra = {"shares": int(shares)} if shares is not None else {}
+            if shares is not None and int(shares) != p.shares:
+                size = f"size {p.shares} -> {int(shares)} shares"
+                note = f"{note} | {size}" if note else size
             _transition(s, p, S.APPROVED, actor, now, note, decided_at=now, **extra)
     if expired:
         raise ProposalExpired(proposal_id, S.PROPOSED, S.APPROVED, f"expired at {p.expires_at.isoformat()}")

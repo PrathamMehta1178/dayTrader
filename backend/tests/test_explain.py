@@ -31,7 +31,7 @@ def test_facts_restate_the_trail():
     t = f.text()
     assert f.shares == 250 and f.max_loss == 250.0 and f.risk_per_share == 1.0
     for s in ("Entry: 100.00", "Stop: 99.00", "Target: 102.00", "Max loss if the stop is hit: $250.00",
-              "Strategy checks: 2 of 2 passed", "expected net R 0.231", "threshold 0.2",
+              "Strategy checks: 2 of 2 passed", "expected R 0.231", "threshold 0.2",
               "probability target first 45.2%", "Signal bar: 2026-12-01 10:25 ET"):  # fmt: skip
         assert s in t, s
     # top 3 SHAP contributions by size, with direction

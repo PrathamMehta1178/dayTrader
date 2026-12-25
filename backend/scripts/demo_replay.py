@@ -27,6 +27,7 @@ from daytrader import proposals as P
 from daytrader.config import get_settings
 from daytrader.engine import EngineConfig, StubAccount, run_replay
 from daytrader.explain import OllamaClient, explain_and_store
+from daytrader.proposals.db import demo_rewrite
 from daytrader.proposals.models import Base
 
 
@@ -54,7 +55,8 @@ def reopen(db: str, proposal_id: int) -> None:
                  "WHERE id=:i AND status='EXPIRED'"),
             {"e": expires, "i": proposal_id},
         ).rowcount
-        c.execute(text("DELETE FROM audit_events WHERE proposal_id=:i AND to_status != 'PROPOSED'"), {"i": proposal_id})
+        with demo_rewrite(c):
+            c.execute(text("DELETE FROM audit_events WHERE proposal_id=:i AND to_status != 'PROPOSED'"), {"i": proposal_id})
     print(f"reopened #{proposal_id}" if n else f"#{proposal_id} is not EXPIRED; nothing changed")
 
 

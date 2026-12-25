@@ -21,9 +21,19 @@ import numpy as np
 import pandas as pd
 
 from ..config import BACKEND
+from ..provenance import file_sha256, git_revision, library_versions
 from .features import FEATURE_LABELS, FEATURES
 
 MODEL_DIR = BACKEND / "models"
+
+# What the score and the probability mean for each score_type. Shown to the trader as is.
+SCORE_LABELS = {
+    "gross_cls": "expected R before costs",
+    "net_cls": "probability of a net win",
+    "net_reg": "expected net R",
+    "net_cls_iso": "expected net R",
+}
+PROBABILITY_LABELS = {"gross_cls": "probability target first"}  # the others predict net R > 0
 
 
 @dataclass
@@ -43,6 +53,11 @@ class MLResult:
     model_version: str
     contributions: list[Contribution] = field(default_factory=list)
     base_value: float = 0.0
+    score_label: str = "expected R"
+    probability_label: str = "probability target first"
+    model_sha256: str | None = None
+    # every model input, unrounded, so the score and its SHAP values can be recomputed later
+    inputs: dict[str, float | None] = field(default_factory=dict)
 
     @property
     def score(self) -> float:
@@ -73,6 +88,8 @@ def save_model(
     d = MODEL_DIR / version
     d.mkdir(parents=True, exist_ok=True)
     model.booster_.save_model(str(d / "model.txt"))
+    from .dataset import DATASET_DIR
+
     meta = {
         "version": version,
         "features": features or FEATURES,
@@ -81,6 +98,13 @@ def save_model(
         "calibration": calibration,
         "dataset": dataset_name,
         "created_at": datetime.now().isoformat(),
+        "provenance": {
+            "git": git_revision(),
+            "dataset_sha256": file_sha256(DATASET_DIR / f"{dataset_name}.parquet"),
+            "model_sha256": file_sha256(d / "model.txt"),
+            "params": model.get_params(),
+            "versions": library_versions(),
+        },
         "report": report,
     }
     (d / "meta.json").write_text(json.dumps(meta, indent=2, default=_json_default))
@@ -107,6 +131,7 @@ class Scorer:
         self.threshold: float = float(meta["threshold"])
         self.version: str = meta["version"]
         self.score_type: str = meta.get("score_type", "gross_cls")
+        self.sha256: str | None = None
         cal = meta.get("calibration") or {}
         self.cal_x = np.asarray(cal.get("x", []), dtype=float)
         self.cal_y = np.asarray(cal.get("y", []), dtype=float)
@@ -118,7 +143,13 @@ class Scorer:
             raise FileNotFoundError("No trained model. Run `daytrader train` first.")
         d = MODEL_DIR / version
         meta = json.loads((d / "meta.json").read_text())
-        return cls(lgb.Booster(model_file=str(d / "model.txt")), meta)
+        sha = file_sha256(d / "model.txt")
+        want = (meta.get("provenance") or {}).get("model_sha256")
+        if want and want != sha:  # before LightGBM parses it: a damaged file can abort the whole process
+            raise ValueError(f"model {version}: model.txt does not match the hash in meta.json")
+        s = cls(lgb.Booster(model_file=str(d / "model.txt")), meta)
+        s.sha256 = sha
+        return s
 
     def score_features(self, feats: dict[str, float], top_n: int = 6) -> MLResult:
         x = pd.DataFrame([[feats.get(k, np.nan) for k in self.features]], columns=self.features, dtype=float)
@@ -154,4 +185,8 @@ class Scorer:
             model_version=self.version,
             contributions=contributions,
             base_value=round(float(contrib[-1]), 4),
+            score_label=SCORE_LABELS.get(self.score_type, "expected R"),
+            probability_label=PROBABILITY_LABELS.get(self.score_type, "probability of a net win"),
+            model_sha256=self.sha256,
+            inputs={k: None if pd.isna(v) else float(v) for k, v in x.iloc[0].items()},
         )

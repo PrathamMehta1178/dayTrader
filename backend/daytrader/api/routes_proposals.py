@@ -97,11 +97,6 @@ def _decided(request: Request, s: Session, p: Proposal, bg: BackgroundTasks | No
     return _detail(p, now(request))
 
 
-def _note_last_event(p: Proposal, note: str | None) -> None:
-    if note and p.events and not p.events[-1].note:
-        p.events[-1].note = note
-
-
 @router.post("/{proposal_id}/approve", response_model=ProposalDetail)
 def approve_proposal(
     proposal_id: int,
@@ -138,7 +133,7 @@ def approve_proposal(
                 })  # fmt: skip
             shares = override
     try:
-        P.approve(proposal_id, actor, now=at, session=s, shares=shares)
+        P.approve(proposal_id, actor, now=at, session=s, shares=shares, note=note)
     except ProposalExpired as e:
         s.commit()  # the move to EXPIRED is real; keep it
         s.refresh(p)
@@ -150,7 +145,6 @@ def approve_proposal(
     except ValueError as e:  # a status this API version's state machine doesn't know
         s.rollback()
         raise HTTPException(409, {"error": "illegal_transition", "message": str(e), "status": p.status}) from None
-    _note_last_event(p, note)
     return _decided(request, s, p, bg)
 
 

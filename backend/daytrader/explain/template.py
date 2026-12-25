@@ -27,7 +27,7 @@ def rationale(f: Facts) -> str:
         m = f.ml
         bits = []
         if m.get("expected_r") is not None:
-            bits.append(f"expected net R {fmt(m['expected_r'], 3)}")
+            bits.append(f"{m.get('score_label') or 'expected R'} {fmt(m['expected_r'], 3)}")
         if m.get("threshold") is not None:
             bits.append(f"vs threshold {fmt(m['threshold'], 3)}")
         verdict = "" if m.get("passed") is None else (" (passed)" if m["passed"] else " (below threshold)")

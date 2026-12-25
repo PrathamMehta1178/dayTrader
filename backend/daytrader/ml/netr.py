@@ -32,6 +32,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import roc_auc_score
 
 from ..research.report import N_BOOT, bootstrap_ci, split_holdout
+from .calibration import reliability
 from .features import FEATURES, REGIME_FEATURES
 
 BASE_FEATURES = [f for f in FEATURES if f not in REGIME_FEATURES]
@@ -266,6 +267,7 @@ class NetReport:
     importance_folds: pd.DataFrame | None = None
     importance_stability: dict | None = None
     iso: dict | None = None
+    test_calibration: dict | None = None  # classifiers: predicted probability vs its label, on TEST
     test_predictions: pd.DataFrame | None = None
 
     def to_dict(self) -> dict:
@@ -371,6 +373,7 @@ def run(ds: pd.DataFrame, v: Variant, test_frac: float = 0.2, n_folds: int = 4, 
         importance_folds=imp,
         importance_stability=stability(imp),
         iso={"x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()} if iso is not None else None,
+        test_calibration=None if v.target == "net_reg" else reliability(raw_te, label(t, v.target)),
         test_predictions=t[["symbol", "strategy", "side", "timestamp", "net_r"]].assign(raw=raw_te, score=score_te, selected=sel),
     )
 
