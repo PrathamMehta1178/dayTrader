@@ -210,3 +210,35 @@ def r9(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command("r10-snapshot")
+def r10_snapshot(
+    workers: int = typer.Option(2, help="Processes (at most 2 on the shared machine)"),
+    symbols: str = typer.Option("", help="Comma-separated subset (default: every member 2016-01-04..2026-09-30)"),
+) -> None:
+    """R10 (#75): one compact row per (symbol, session) from the minute archive + dev cache (resumable)."""
+    from .panel import FIRST_DAY, LAST_DAY, build_snapshot
+    from .universe_sp500 import tickers_between
+
+    syms = [x.strip() for x in symbols.split(",") if x.strip()] or tickers_between(FIRST_DAY, LAST_DAY)
+    snap = build_snapshot(syms, workers=min(workers, 2), log=lambda m: print(m, flush=True))
+    print(f"snapshot: {len(snap):,} rows, {snap['symbol'].nunique()} symbols, "
+          f"{snap['day'].min().date()}..{snap['day'].max().date()}", flush=True)
+
+
+@app.command()
+def r10(
+    out: str = typer.Option("", help="Also write the markdown report to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R10 (#75): pre-registered steps A (ICs), B (combining) and C (baskets) on the snapshot."""
+    from pathlib import Path
+
+    from .r10 import run_all
+
+    t0 = time.time()
+    md = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
