@@ -21,7 +21,7 @@ import pandas as pd
 
 from . import exp_r11 as X
 from .links import build_formations, ols_residual, pairs_backtest, pca_gap, peer_data, peer_signals, random_peers
-from .panel import (MARKET, PRICE_COLS, Wide, build_wide, check_no_holdout, ensure_beta, load_snapshot, rank_cs,
+from .panel import (KNOWN_BREAKS, MARKET, PRICE_COLS, Wide, build_wide, check_no_holdout, ensure_beta, load_snapshot, rank_cs,
                     repair_breaks, residual, session_closes)
 from .portfolio import Book, deflated_sharpe, describe, rolling_basket, slippage_matrix
 from .r10 import _log_ic, hedged, holm, ic_stats, load_earnings, md_table
@@ -53,6 +53,19 @@ def apply_dividends(w: Wide, factor: np.ndarray) -> None:
     for col in PRICE_COLS:
         w.f[col] = w.f[col] * factor[:, :-1]
         w.spy[col] = w.spy[col] * factor[:, -1]
+
+
+def neutralise(w: Wide, factor: np.ndarray, events=X.NEUTRAL_DAYS) -> np.ndarray:
+    """exp_r11 amendment 2: rescale `factor` from each event day on so that the day's close-to-close
+    total return is zero. Call before apply_dividends."""
+    out = np.array(factor, float)
+    for sym, day in sorted(events):
+        i, j = int(np.searchsorted(w.days, date.fromisoformat(day))), w.syms.index(sym)
+        c = w.f["close"][:, j]
+        if not (w.days[i] == date.fromisoformat(day) and np.isfinite(c[i - 1:i + 1]).all()):
+            raise ValueError(f"cannot neutralise {sym} {day}: no close on that day or the one before")
+        out[i:, j] *= (c[i - 1] / c[i]) / (out[i, j] / out[i - 1, j])
+    return out
 
 
 def forward_target(w: Wide, h: str) -> np.ndarray:
@@ -87,13 +100,22 @@ def build_state(w: Wide, ev: pd.DataFrame | None, names: Sequence[str] = X.SIGNA
 
 def prepare(dividends: bool = True, names: Sequence[str] = X.SIGNALS, progress=print) -> dict:
     progress("loading snapshot")
-    snap, breaks = repair_breaks(load_snapshot())
+    known = KNOWN_BREAKS | X.EXTRA_BREAKS if dividends else KNOWN_BREAKS  # R10's data for the comparisons
+    snap = load_snapshot()
+    if dividends:
+        bad = pd.MultiIndex.from_frame(snap[["symbol", "day"]]).isin([(s, pd.Timestamp(d)) for s, d in X.BAD_ROWS])
+        if bad.sum() != len(X.BAD_ROWS):
+            raise RuntimeError("a BAD_ROWS entry is not in the snapshot")
+        snap = snap[~bad]
+    snap, breaks = repair_breaks(snap, known)
+    if len(breaks) != len(known):
+        raise RuntimeError(f"breaks not found in the snapshot: {sorted(known - {b[:2] for b in breaks})}")
     w = build_wide(snap, session_closes())
     del snap
     if dividends:
         from ..data.daily import dividend_factor
 
-        apply_dividends(w, dividend_factor([*w.syms, MARKET], list(w.days)))
+        apply_dividends(w, neutralise(w, dividend_factor([*w.syms, MARKET], list(w.days))))
     ensure_beta(w)
     ev, cov = load_earnings(w)
     progress(f"{w.D} sessions x {w.N} symbols; dividends {'on' if dividends else 'off'}; EDGAR {cov}")

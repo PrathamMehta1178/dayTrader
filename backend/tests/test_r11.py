@@ -690,6 +690,10 @@ def _fake_sources(monkeypatch, D=330):
     monkeypatch.setattr(R, "session_closes", lambda: {d: 960 for d in days})
     monkeypatch.setattr(R, "load_earnings", lambda w: (pd.DataFrame(), {}))
     monkeypatch.setattr(daily, "dividend_factor", factor, raising=False)
+    monkeypatch.setattr(R, "KNOWN_BREAKS", set())  # the fake symbols have no real corporate events
+    for name in ("EXTRA_BREAKS", "BAD_ROWS"):
+        monkeypatch.setattr(X, name, frozenset())
+    monkeypatch.setattr(R.neutralise, "__defaults__", (frozenset(),))
     return snap, days, asked
 
 
@@ -706,6 +710,25 @@ def test_prepare_applies_dividends_before_beta_and_targets(monkeypatch):
     np.testing.assert_allclose(b.f["beta"], P.rolling_beta(*P.daily_returns(b)))
     assert not np.allclose(b.f["beta"][120], a.f["beta"][120])
     assert set(st["sigs"]) == set(X.SIGNALS) and set(st["ys"]) == set(X.HORIZONS)
+
+
+def test_prepare_needs_every_registered_data_fix(monkeypatch):
+    _fake_sources(monkeypatch)
+    monkeypatch.setattr(X, "EXTRA_BREAKS", frozenset({("AAPL", "1999-01-01")}))
+    with pytest.raises(RuntimeError, match="breaks not found"):
+        R.prepare(progress=lambda m: None)
+
+
+def test_neutralise_zeroes_only_that_days_total_return():
+    days = np.array([date(2020, 1, 6 + k) for k in range(4)])
+    c = np.array([[10.0, 5.0], [11.0, 5.5], [5.0, 6.0], [5.5, 6.6]])
+    w = P.Wide(days=days, syms=["AA", "BB"], f={"close": c})
+    f = np.ones((4, 3))
+    f[2:, 0] = 1.8
+    out = R.neutralise(w, f, {("AA", "2020-01-08")})
+    tr = c * out[:, :2]
+    np.testing.assert_allclose(tr[1:, 0] / tr[:-1, 0], [1.1, 1.0, 1.1])
+    np.testing.assert_array_equal(out[:, 1:], f[:, 1:])
 
 
 def test_run_stage_stops_if_r10_is_not_reproduced(monkeypatch):

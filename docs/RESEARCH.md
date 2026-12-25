@@ -483,3 +483,7 @@ Full specification, sanity checks and predictions: `backend/daytrader/research/e
   >= 60% of months positive in both; deflated Sharpe > 0.95; net beta within 0.1.
 - **Predictions:** 2-4 of 16 cells survive, mostly reversal; linked peers add little over sector peers; gross 2-5 bps a
   day against about 2 bps of costs; nothing passes.
+- **Amendments (2026-12-25, before any R11 step ran; signals, configs and pass bar unchanged):** (1) the label-shuffle
+  check uses the mean of 20 permutations with limit 0.001, because one permutation against 0.002 fails by luck about 12%
+  of the time; (2) false one-day jumps from wrongly recorded spin-offs, three wrong dividend/split days and one day of
+  bad prints are repaired by a fixed list. At that point only a no-dividend validation run of peergap5 existed.

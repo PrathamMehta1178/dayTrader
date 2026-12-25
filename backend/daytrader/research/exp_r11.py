@@ -137,6 +137,18 @@ signals, configs and pass bar are unchanged)
   100% loss is a gain for a short; legs are rebalanced daily to 1/k at no cost, as in R10; pairs start
   2017-02-01 like the baskets, open nothing on the last session of a formation or period, and cannot
   reopen on the day they exit.
+
+AMENDMENT 2 (2026-12-25, after the price-data audit and before any R11 step ran; only the no-dividend
+validation run of peergap5 existed). The snapshot holds false one-day jumps where Alpaca recorded a
+spin-off, split-off or change of company behind a ticker wrongly. Each entry of EXTRA_BREAKS is such
+a corporate event, not picked by any signal or return forecast. It is repaired with the rule R10 used
+for AA, DD and EVHC: the overnight gap (open / prior close) becomes zero and the intraday move stays.
+On NEUTRAL_DAYS the dividend factor itself is wrong (a double-booked or unexplained distribution);
+the close-to-close total return of that day is set to zero; the same for ARNC 2020-04-01, whose first
+prints belong to the pre-split company. BAD_ROWS (a day of bad prints) counts as a missing day.
+Found by the data audit plus a scan of member days for overnight gaps above 18% against the market and
+one-day spikes above 12% that reverse; smaller false moves may remain. The R10 reproduction and the
+independent comparison (both without dividends) keep R10's original data.
 """
 
 from __future__ import annotations
@@ -157,6 +169,20 @@ FORM_WINDOW, FORM_MIN_OBS, DUPLICATE_CORR = 252, 200, 0.95
 PCA_FACTORS, PCA_MIN_OBS, PCA_WINDOW, PCA_MAX_DAYS = 15, 240, 60, 30
 NEWS_SESSIONS = 5
 DIV_TOL = 5e-4
+
+# Amendment 2: (ticker, first session at the new price level)
+EXTRA_BREAKS = frozenset({
+    ("UA", "2016-04-08"), ("WRK", "2016-05-16"), ("CCE", "2016-05-31"), ("JCI", "2016-10-31"),
+    ("YUM", "2016-11-01"), ("CAG", "2016-11-10"),
+    ("UA", "2016-12-07"), ("UAA", "2016-12-07"), ("UA.C", "2016-12-07"),
+    ("XRX", "2017-01-03"), ("TGNA", "2017-06-01"), ("APTV", "2017-12-05"), ("DLPH", "2017-12-05"),
+    ("PNR", "2018-05-01"), ("WYN", "2018-06-01"), ("EQT", "2018-11-13"),
+    ("FOX", "2019-03-19"), ("FOXA", "2019-03-19"), ("TFCF", "2019-03-19"), ("TFCFA", "2019-03-19"),
+    ("DWDP", "2019-06-03"), ("DD", "2019-06-03"), ("IR", "2020-01-02"),
+    ("RTX", "2020-04-03"), ("UTX", "2020-04-03"), ("AIV", "2020-12-15"),
+})
+NEUTRAL_DAYS = frozenset({("ARNC", "2020-04-01"), ("AIV", "2020-11-03"), ("TDG", "2025-09-02")})
+BAD_ROWS = frozenset({("JWN", "2018-03-26")})  # prints at 64 with the stock trading at 47
 
 MIN_NAMES = 100
 HOLM_ALPHA = 0.05
