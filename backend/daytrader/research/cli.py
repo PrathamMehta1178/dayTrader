@@ -225,3 +225,20 @@ def r10_snapshot(
     snap = build_snapshot(syms, workers=min(workers, 2), log=lambda m: print(m, flush=True))
     print(f"snapshot: {len(snap):,} rows, {snap['symbol'].nunique()} symbols, "
           f"{snap['day'].min().date()}..{snap['day'].max().date()}", flush=True)
+
+
+@app.command()
+def r10(
+    out: str = typer.Option("", help="Also write the markdown report to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R10 (#75): pre-registered steps A (ICs), B (combining) and C (baskets) on the snapshot."""
+    from pathlib import Path
+
+    from .r10 import run_all
+
+    t0 = time.time()
+    md = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")

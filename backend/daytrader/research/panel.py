@@ -230,6 +230,36 @@ def load_snapshot() -> pd.DataFrame:
     return snap
 
 
+SPLIT_RATIOS = np.array([2, 3, 4, 5, 10, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10])
+PRICE_COLS = ["open", *T.keys(), "close", "high", "low"]
+VOL_COLS = ["vol", "vol_0945", "vol_1530", "vol_1555"]
+
+
+def repair_breaks(snap: pd.DataFrame, tol: float = 0.03) -> tuple[pd.DataFrame, list[tuple[str, str, float]]]:
+    """Back-adjust a symbol's earlier rows at an overnight jump within `tol` (log) of an integer
+    split ratio: a split-adjustment mismatch between files requested with different `asof`
+    dates (e.g. DD at 2017-01-03, x3.0). Real moves of that size at those exact ratios do not
+    occur in this sample (checked by hand before any R10 result). Returns the repaired table
+    and the breaks found."""
+    snap = snap.sort_values(["symbol", "day"]).reset_index(drop=True)
+    prev = snap.groupby("symbol")["close"].shift(1)
+    ratio = (snap["open"] / prev).to_numpy()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        dist = np.nanmin(np.abs(np.log(ratio[:, None] / SPLIT_RATIOS[None, :])), axis=1)
+    hit = np.isfinite(ratio) & (dist < tol)
+    breaks = []
+    if hit.any():
+        factor = np.ones(len(snap))
+        for i in np.flatnonzero(hit):
+            sym = snap.at[i, "symbol"]
+            breaks.append((sym, str(snap.at[i, "day"].date()), float(ratio[i])))
+            earlier = (snap["symbol"].to_numpy() == sym) & (np.arange(len(snap)) < i)
+            factor[earlier] *= ratio[i]
+        snap[PRICE_COLS] = snap[PRICE_COLS].mul(factor, axis=0).astype("float32")
+        snap[VOL_COLS] = snap[VOL_COLS].div(factor, axis=0).astype("float32")
+    return snap, breaks
+
+
 # ------------------------------------------------------------------------------------------------
 # wide (session x symbol) matrices
 # ------------------------------------------------------------------------------------------------
@@ -419,9 +449,13 @@ def long_panel(w: Wide, signals: dict[str, dict[str, np.ndarray]], targets: dict
 
     rows = []
     di, si = np.nonzero(w.member)
-    for dec in ("0945", "1530", "close"):
-        df = pd.DataFrame({"day": w.days[di], "symbol": np.array(w.syms)[si],
-                           "sector": [SECTORS[k] if k >= 0 else "" for k in w.sector[si]], "decision": dec})
+    sec_names = np.array([SECTORS[k] if k >= 0 else "" for k in w.sector])
+    decs = ["0945", "1530", "close"]
+    for dec in decs:
+        df = pd.DataFrame({"day": pd.to_datetime(w.days[di]),
+                           "symbol": pd.Categorical(np.array(w.syms)[si], categories=w.syms),
+                           "sector": pd.Categorical(sec_names[si], categories=sorted(set(sec_names))),
+                           "decision": pd.Categorical([dec] * len(di), categories=decs)})
         for name, a in signals.get(dec, {}).items():
             df[f"s_{name}"] = a[di, si].astype("float32")
         for h, (d_, _) in HORIZONS.items():
