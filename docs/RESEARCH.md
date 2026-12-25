@@ -409,3 +409,58 @@ Full text, signal list with signs, rules and predictions: `backend/daytrader/res
 - **Predictions:** 2-6 Holm survivors, mostly reversal at d1/d5 (IC +0.01..+0.03); intraday cells mostly fail;
   indmom ~0 by construction; the d1 basket grosses +3..+10 bps a day against 4-8 bps of costs; intraday
   baskets lose; no basket passes.
+
+| date | experiment | trades | net avg R (95% CI) | vs baseline | notes |
+|---|---|---|---|---|---|
+| 2026-12-24 | R10 step A, 43 signal x horizon IC cells (discovery 2016-21, ~504 members a day) | ~735k name-days a cell | IC -0.011 to +0.038 (units: IC) | n/a | 13 Holm survivors: rev1d/secrev1d intraday, seas/mom12_1/pead at i1530, lowvol/lowbeta at i0945, d1, d5 |
+| 2026-12-24 | R10 step B, (a) composite vs (b) walk-forward ridge, check IC | 4 horizons | (b) +0.025 / +0.026 / +0.013 / +0.007 | (a) +0.016 / +0.022 / +0.007 / +0.002 | (b) kept for all 4 (one extra look at check) |
+| 2026-12-24 | R10 step C, 4 frozen baskets (10/10 dollar-neutral), check / confirm, bps a day | 498-689 days | i0945 -12.9 / -9.2; i1530 -5.9 / -6.7; d1 band10 -4.6 / -3.4; d5 band30 -6.3 / -0.7 | Sharpe confirm -1.17 / -4.74 / -0.29 / -0.05 | 8 configs; none passes; DSR <= 0.03 |
+| 2026-12-24 | R10 post-hoc: same baskets beta-hedged in SPY (not pre-registered) | same | d1 -5.2 / +7.3; d5 -5.2 / +11.8 bps a day | Sharpe confirm +0.69 / +1.22 [+0.15, +2.29] | check negative for both; intraday still -7 to -15 |
+
+### R10 summary (cross-sectional residual signals + daily basket, issue #75)
+Pre-registered in `research/exp_r10.py` (commit e573b2d, before any result). Full tables: `docs/r10_report.md`.
+Run with `daytrader research r10-snapshot` then `daytrader research r10`. Data: one snapshot row per
+(symbol, session) from the minute archive and the dev cache, 1,478,081 rows, 765 tickers, 2,701 sessions
+(2016-01-04..2026-09-30); 503-505 point-in-time members a day, >= 99.8% of member-days with bars (2018: 532
+of 533 names). EDGAR Item 2.02 for 592 tickers = 88% of member-days (delisted / renamed names missing).
+Three split-adjustment breaks between archive files were back-adjusted (AA 2016-11-01, DD 2017-01-03,
+EVHC 2016-12-02). 79 rows in `docs/experiments.csv` (43 IC cells, 8 step B rows, 8 discovery basket
+configs, 4 x 2 frozen runs, 12 post-hoc hedge rows).
+
+| final basket (kept score: ridge) | period | gross / cost / net bps a day | Sharpe [95% CI] | months + | turnover | net at 2x costs | deflated Sharpe |
+|---|---|---|---|---|---|---|---|
+| i0945 (09:46 -> 15:55) | check | -1.9 / 11.0 / -12.9 | -1.59 [-3.05, -0.15] | 8/24 | 100% | -23.9 | |
+| | confirm | +2.8 / 11.9 / -9.2 | -1.17 [-2.10, -0.28] | 14/33 | 100% | -21.1 | 0.000 |
+| i1530 (15:31 -> 15:55) | check | +2.4 / 8.3 / -5.9 | -5.61 [-7.34, -3.95] | 2/24 | 100% | -14.2 | |
+| | confirm | +1.7 / 8.3 / -6.7 | -4.74 [-6.62, -3.01] | 7/33 | 100% | -15.0 | 0.000 |
+| d1, band 10% | check | -3.0 / 1.5 / -4.6 | -0.31 [-1.60, +1.00] | 12/24 | 16% | -6.1 | |
+| | confirm | -1.4 / 1.9 / -3.4 | -0.29 [-1.14, +0.54] | 20/33 | 21% | -5.3 | 0.013 |
+| d5, band 30% | check | -5.9 / 0.4 / -6.3 | -0.43 [-1.69, +0.74] | 13/24 | 2% | -6.7 | |
+| | confirm | -0.3 / 0.4 / -0.7 | -0.05 [-0.89, +0.72] | 17/33 | 3% | -1.1 | 0.033 |
+
+- **Verdict: no edge** (pre-registered bar). All four frozen baskets lose money in check and in
+  confirmation, and none is positive at 1x costs in either period. Nothing went near the holdout.
+- **The signals are real; the trades are not.** 13 of 43 cells survive Holm on 2016-21, and several hold
+  out of sample: intraday reversal at 09:45 (IC +0.022 in check and in confirmation, t ~3.7) and
+  same-window seasonality at 15:30 (IC +0.023, t 5.5-6.1). The ridge beats the equal-weight composite on
+  check in all four horizons (IC +0.007 to +0.026). These are the published effects, and they still exist
+  in the S&P 500.
+- **Intraday, costs are 2-4x the gross.** The 09:45 basket grosses -2 to +3 bps a day and the 15:30 one
+  +2 to +4 bps (24 minutes), against 8-12 bps of costs: 20 legs pay entry and exit every day at the
+  2 bps-per-side floor (more at the open). Same cost wall as R1-R9, now for a cross-sectional book.
+- **Multi-day, the residual edge is beta in disguise.** At d1/d5 the surviving signals are low volatility
+  and low beta. A dollar-neutral 10/10 book of low-beta longs and high-beta shorts has a net beta of
+  -1.3 to -1.8, so it loses with the market rising (gross -1 to -10 bps a day) even though it ranks
+  residual returns correctly. Costs are small there (0.4-1.9 bps a day; the hold band cuts turnover to
+  2-21% a day).
+- **Post-hoc only (not pre-registered, cannot pass):** hedging that beta with SPY turns d1/d5 positive
+  in 2024-26 (d5: +11.8 bps a day, Sharpe 1.22 [0.15, 2.29]) but they lose about 5 bps a day in check
+  2022-23. This is the betting-against-beta anomaly, which is known to fail in some regimes. It is a
+  hypothesis for a new pre-registered round (beta-neutral construction), not a result.
+- **Prediction check:** wrong on step A (13 survivors vs 2-6 predicted, and the d1/d5 survivors are
+  low-vol/low-beta, not reversal; intraday reversal and seasonality did survive). Wrong on step B
+  (ridge beat the composite by 0.004-0.008 IC). Wrong on the d1 gross (beta drag made it negative instead
+  of +3..+10). Right that the intraday baskets lose to costs and that no basket passes.
+- Kept as plumbing: the snapshot builder (`research/panel.py`, one row per symbol-session, holdout
+  guard), residual returns, the signal library (`research/signals.py`), the basket backtester with hold
+  band, borrow, monthly block-bootstrap Sharpe and deflated Sharpe (`research/portfolio.py`).

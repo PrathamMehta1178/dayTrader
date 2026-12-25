@@ -407,3 +407,13 @@ def test_repair_breaks_back_adjusts_split_mismatch_only():
     assert a["vol"].iloc[1] == pytest.approx(51 / 3.0)
     assert a["close"].iloc[2] == pytest.approx(154)
     assert snap[snap["symbol"] == "BBB"]["close"].iloc[0] == 50
+
+
+def test_book_beta_for_hedge_diagnostic():
+    score, close, sector, days = _toy(D=5, N=30)
+    beta = np.tile(np.linspace(0.5, 1.5, 30), (5, 1))
+    df = PF.intraday_basket(score, np.ones(score.shape, bool), close, close, np.zeros(score.shape),
+                            np.zeros(score.shape), sector, days, PF.Book(), beta=beta)
+    L = PF.pick(score[0], np.ones(30, bool), sector, 10, 3, "long")
+    Sx = PF.pick(score[0], np.ones(30, bool), sector, 10, 3, "short", exclude=set(L))
+    assert df["bb"].iloc[0] == pytest.approx(beta[0, L].mean() - beta[0, Sx].mean())

@@ -272,7 +272,7 @@ def step_b(P: dict, A: pd.DataFrame, log: bool = True) -> tuple[dict, pd.DataFra
 # step C
 # ------------------------------------------------------------------------------------------------
 def run_basket(P: dict, h: str, score: np.ndarray, period: str, band: float | None,
-               min_year: int | None = None) -> pd.DataFrame:
+               min_year: int | None = None, beta: bool = False) -> pd.DataFrame:
     w = P["w"]
     f = w.f
     a, b = (date.fromisoformat(x) for x in X.PERIODS[period])
@@ -286,9 +286,41 @@ def run_basket(P: dict, h: str, score: np.ndarray, period: str, band: float | No
         e_col, atr_in = ("p0946", "atr_open") if h == "i0945" else ("p1531", "atr_1530")
         sl = np.s_[idx]
         return intraday_basket(score[sl], valid[sl], f[e_col][sl], f["p1555"][sl], slippage_matrix(f[atr_in][sl]),
-                               slippage_matrix(f["atr_close"][sl]), w.sector, w.days[sl], book)
+                               slippage_matrix(f["atr_close"][sl]), w.sector, w.days[sl], book,
+                               beta=f["beta"][sl] if beta else None)
     return rolling_basket(score, valid, f["close"], slippage_matrix(f["atr_close"]), w.sector, w.days, band, book,
-                          first=int(idx[0]), last=int(idx[-1]))
+                          first=int(idx[0]), last=int(idx[-1]), beta=f["beta"] if beta else None)
+
+
+HEDGE_BPS_SIDE = 1.0  # SPY: sub-cent spread on a ~$400+ ETF; 1 bp per side is conservative
+
+
+def hedged(P: dict, h: str, df: pd.DataFrame) -> pd.DataFrame:
+    """POST-HOC DIAGNOSTIC (not pre-registered, cannot pass): the same basket with its net beta
+    hedged in SPY over the same window (gross - bb x r_SPY), paying HEDGE_BPS_SIDE on the hedge
+    notional traded (intraday: open and close |bb| every day; rolling: |change in bb|)."""
+    w = P["w"]
+    di = {d: k for k, d in enumerate(w.days)}
+    idx = np.array([di[d] for d in df["day"]])
+    s = w.spy
+    with np.errstate(invalid="ignore", divide="ignore"):
+        if h == "i0945":
+            rm = s["p1555"][idx] / s["p0946"][idx] - 1
+        elif h == "i1530":
+            rm = s["p1555"][idx] / s["p1531"][idx] - 1
+        else:
+            nxt = np.minimum(idx + 1, w.D - 1)
+            rm = np.where(idx + 1 < w.D, s["close"][nxt] / s["close"][idx] - 1, 0.0)
+    bb = df["bb"].fillna(0.0).to_numpy()
+    if not h.startswith("i"):
+        bb = np.where(df["n_long"].to_numpy() + df["n_short"].to_numpy() > 0, bb, 0.0)
+    traded = 2 * np.abs(bb) if h.startswith("i") else np.abs(np.diff(np.r_[0.0, bb]))
+    out = df.copy()
+    out["gross"] = df["gross"] - bb * np.nan_to_num(rm)
+    out["cost"] = df["cost"] + traded * HEDGE_BPS_SIDE / 1e4
+    out["net"] = out["gross"] - out["cost"] - out["borrow"]
+    out["net2x"] = out["gross"] - 2 * (out["cost"] + out["borrow"])
+    return out
 
 
 def step_c(P: dict, kept: dict, log: bool = True) -> tuple[pd.DataFrame, dict]:
@@ -327,6 +359,23 @@ def step_c(P: dict, kept: dict, log: bool = True) -> tuple[pd.DataFrame, dict]:
             rows.append({"basket": fin["name"], "horizon": h, "period": period, **res[period],
                          "dsr": dsr if period == "confirm" else np.nan})
     return pd.DataFrame(rows), {"finals": finals, "disc": disc_df, "sr_var": sr_var}
+
+
+def hedged_diagnostic(P: dict, kept: dict, finals: dict, log: bool = True) -> pd.DataFrame:
+    """POST-HOC (written after seeing step C): the frozen final baskets with their net beta hedged
+    in SPY. Decides nothing; it only shows how much of each basket's P&L is market exposure."""
+    rows = []
+    for h in X.ALL_H:
+        k, fin = kept[h], finals[h]
+        for period in ("discovery", "check", "confirm"):
+            min_year = X.DISCOVERY_OOS_YEARS[0] if (period == "discovery" and k["choice"] == "b") else None
+            raw = run_basket(P, h, k["score"], period, fin["band"], min_year, beta=True)
+            st = describe(hedged(P, h, raw))
+            rows.append({"basket": fin["name"] + "+spy-hedge", "period": period, "net_beta": float(raw["bb"].mean()), **st})
+            if log:
+                _log_basket(fin["name"] + "-spyhedge", period, st,
+                            "R10 POST-HOC diagnostic, not pre-registered: final basket with its beta hedged in SPY")
+    return pd.DataFrame(rows)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -381,7 +430,8 @@ def _f(x, fmt="{:+.4f}"):
     return "n/a" if x is None or (isinstance(x, float) and not np.isfinite(x)) else fmt.format(x)
 
 
-def report(P: dict, A: pd.DataFrame, Bt: pd.DataFrame, Ct: pd.DataFrame, extra: dict, diag: pd.DataFrame | None) -> str:
+def report(P: dict, A: pd.DataFrame, Bt: pd.DataFrame, Ct: pd.DataFrame, extra: dict, diag: pd.DataFrame | None,
+           hedge: pd.DataFrame | None = None) -> str:
     L = ["## R10 results", ""]
     L += ["### Data coverage", "", md_table(coverage(P["w"])), "",
           f"EDGAR: {P['edgar']}", "", f"Split-adjustment breaks repaired: {P.get('breaks')}", ""]
@@ -417,6 +467,14 @@ def report(P: dict, A: pd.DataFrame, Bt: pd.DataFrame, Ct: pd.DataFrame, extra: 
     L += ["", "Pass bar:", ""]
     for h, fin in extra["finals"].items():
         L.append(f"- {fin['name']}: {'**PASS**' if fin['pass'] else 'fail'}" + ("" if fin["pass"] else f" ({'; '.join(fin['why'])})"))
+    if hedge is not None:
+        L += ["", "### Post-hoc diagnostic (not pre-registered, cannot pass): final baskets with their beta hedged in SPY", "",
+              "| basket | period | mean net beta | gross | cost | net bps/day | Sharpe [95% CI] | months + | net at 2x costs | per year |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+        for r in hedge.itertuples():
+            yrs = ", ".join(f"{k}: {v:+.1f}" for k, v in r.by_year.items())
+            L.append(f"| {r.basket} | {r.period} | {r.net_beta:+.2f} | {r.gross_bps:+.2f} | {r.cost_bps:.2f} | {r.net_bps:+.2f} | "
+                     f"{r.sharpe:+.2f} [{r.sharpe_lo:+.2f}, {r.sharpe_hi:+.2f}] | {r.months} | {r.net2x_bps:+.2f} | {yrs} |")
     if diag is not None:
         L += ["", "### Diagnostic (decided nothing; computed after step C): survivors' IC by period", "",
               md_table(diag, "+.4f")]
@@ -457,4 +515,6 @@ def run_all(progress=print, log: bool = True, save: bool = True) -> str:
     Ct, extra = step_c(P, kept, log)
     progress("step C done")
     diag = diagnostics(P, A)
-    return report(P, A, Bt, Ct, extra, diag)
+    hedge = hedged_diagnostic(P, kept, extra["finals"], log)
+    progress("post-hoc hedge diagnostic done")
+    return report(P, A, Bt, Ct, extra, diag, hedge)

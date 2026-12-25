@@ -69,7 +69,9 @@ class Book:
 
 def intraday_basket(score: np.ndarray, valid: np.ndarray, entry: np.ndarray, exit_: np.ndarray,
                     slip_in: np.ndarray, slip_out: np.ndarray, sector: np.ndarray, days: np.ndarray,
-                    book: Book = Book()) -> pd.DataFrame:
+                    book: Book = Book(), beta: np.ndarray | None = None) -> pd.DataFrame:
+    """`beta` (optional, causal betas) adds the book's net beta `bb` = mean long beta - mean short
+    beta, for the beta-hedged diagnostic."""
     rows = []
     for d in range(len(days)):
         ok = valid[d] & np.isfinite(score[d]) & np.isfinite(entry[d])
@@ -86,13 +88,14 @@ def intraday_basket(score: np.ndarray, valid: np.ndarray, entry: np.ndarray, exi
         cost = (slip_in[d, legs] + slip_out[d, legs]).sum() / book.k / 1e4  # each leg 1/k of $1
         borrow = book.borrow_bps_day / 1e4
         rows.append({"day": days[d], "gross": gross, "cost": cost, "borrow": borrow,
-                     "entries": 2 * book.k, "exits": 2 * book.k, "n_long": len(L), "n_short": len(S)})
+                     "entries": 2 * book.k, "exits": 2 * book.k, "n_long": len(L), "n_short": len(S),
+                     "bb": _book_beta(beta, d, L, S, book.k)})
     return _finish(pd.DataFrame(rows), book)
 
 
 def rolling_basket(score: np.ndarray, valid: np.ndarray, close: np.ndarray, slip: np.ndarray,
                    sector: np.ndarray, days: np.ndarray, band: float | None, book: Book = Book(),
-                   first: int = 0, last: int | None = None) -> pd.DataFrame:
+                   first: int = 0, last: int | None = None, beta: np.ndarray | None = None) -> pd.DataFrame:
     """Decide at the close of days first..last-1 and earn close d -> close d+1. At `last` the book
     is closed (exit costs paid). `band` None = re-pick the top/bottom k every day."""
     last = len(days) - 1 if last is None else last
@@ -126,8 +129,16 @@ def rolling_basket(score: np.ndarray, valid: np.ndarray, close: np.ndarray, slip
             gross = (r[longs].sum() - r[shorts].sum()) / book.k
         borrow = book.borrow_bps_day / 1e4 * len(shorts) / book.k
         rows.append({"day": days[d], "gross": gross, "cost": cost, "borrow": borrow, "entries": entries,
-                     "exits": exits, "n_long": len(longs), "n_short": len(shorts)})
+                     "exits": exits, "n_long": len(longs), "n_short": len(shorts),
+                     "bb": _book_beta(beta, d, longs, shorts, book.k)})
     return _finish(pd.DataFrame(rows), book)
+
+
+def _book_beta(beta: np.ndarray | None, d: int, L: list[int], S: list[int], k: int) -> float:
+    if beta is None or not (L or S):
+        return float("nan")
+    b = np.where(np.isfinite(beta[d]), beta[d], 1.0)
+    return float((b[L].sum() - b[S].sum()) / k)
 
 
 def _finish(df: pd.DataFrame, book: Book) -> pd.DataFrame:
