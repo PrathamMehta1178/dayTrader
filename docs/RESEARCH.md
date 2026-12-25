@@ -487,3 +487,20 @@ Full specification, sanity checks and predictions: `backend/daytrader/research/e
   check uses the mean of 20 permutations with limit 0.001, because one permutation against 0.002 fails by luck about 12%
   of the time; (2) false one-day jumps from wrongly recorded spin-offs, three wrong dividend/split days and one day of
   bad prints are repaired by a fixed list. At that point only a no-dividend validation run of peergap5 existed.
+
+### R11 summary (linked stocks, slower holds, market-hedged, issue #80)
+**Verdict: no edge by the registered bar.** Full tables, checks and diagnostics: `docs/r11_report.md`.
+- **Step A: 0 of 16 cells survived**, so the basket track stopped there: no link test, no basket, and no 2022-26 look for
+  these signals. Closest: peergap5_nonews d5, IC +0.0114, t 2.39, Holm p 0.134. The 5-day reversal cells are positive
+  but too weak; lead-lag and every 21-session cell are indistinguishable from zero.
+- **Linked peers did not beat the sector control on size** (peergap5 +0.0099 against rev5d +0.0131 at d5). Step B, the
+  proper test of whether links matter, never ran.
+- **Pairs: fail, by one month.** Net bps a day +0.68 / +0.55 / +0.54 and Sharpe +0.58 / +0.81 / +1.02 in discovery /
+  check / confirmation (confirmation CI [+0.02, +2.11]), positive at 2x costs in all three. Check had 14 of 24 positive
+  months (58%, bar 60%). Every other requirement was met. The verdict was already fixed when confirmation was run.
+- **Read the pairs result with care.** It is about 1.4% a year on capital, the discovery gain disappears without its best
+  5 days, and the confirmation interval only just excludes zero. It is a small lead, not an edge.
+- **Prediction check:** wrong on step A (0 survivors against 2-4). Pairs "about 0 after costs" was close: slightly
+  positive. Right that nothing passes.
+- Kept as plumbing: dividend-adjusted daily bars with a holdout guard (`data/daily.py`), a list of 26 false price breaks
+  R10 did not know about, peer and pair formation (`research/links.py`), the gated runner (`research/r11.py`).
