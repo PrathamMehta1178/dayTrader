@@ -125,6 +125,18 @@ PREDICTIONS (written before any run)
 - Step B: linked peers add little over random same-sector peers.
 - Step D/E: gross 2-5 bps a day against about 2 bps of costs. Pairs: about 0 after costs.
 - Nothing passes.
+
+AMENDMENT 1 (2026-12-25, after the code was tested on synthetic data and before any R11 result; the
+signals, configs and pass bar are unchanged)
+- Label shuffle: one permutation's mean IC has a sampling error of about 0.0013 (500 names, 1,250
+  days), so the registered |IC| < 0.002 on ONE permutation fails by luck about 12% of the time per
+  cell. It is replaced by the mean of 20 permutations with the tighter limit 0.001 (~3.5 errors).
+- Points the text left open, fixed as implemented: peers that leave the index after F still count
+  while they have prices; random peers are drawn from all same-sector members on F; peergap5_nonews
+  stays NaN where peergap5 is NaN; a held name without a score leaves at its last traded price; the
+  100% loss is a gain for a short; legs are rebalanced daily to 1/k at no cost, as in R10; pairs start
+  2017-02-01 like the baskets, open nothing on the last session of a formation or period, and cannot
+  reopen on the day they exit.
 """
 
 from __future__ import annotations
