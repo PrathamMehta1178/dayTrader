@@ -132,7 +132,7 @@ def test_holdout_guards_raise():
 def test_session_calendar_stops_before_holdout():
     try:
         closes = P.session_closes()
-    except FileNotFoundError:
+    except (FileNotFoundError, RuntimeError):  # no cache, or no keys to fetch the calendar (CI)
         pytest.skip("no shared cache on this machine")
     assert max(closes) <= P.LAST_DAY and min(closes) >= P.FIRST_DAY
 
