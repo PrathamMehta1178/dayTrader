@@ -18,10 +18,10 @@ trade.** Only approved trades go to the broker, and only to a paper (fake-money)
 - **The product is complete and runs end to end:** live engine, replay, dashboard, approval with a price re-check,
   paper bracket orders, end-of-day flatten, broker reconciliation, local-LLM explanations, email alerts, a journal
   and login. More than 530 backend and about 50 frontend tests; CI on every pull request.
-- **The research verdict is honest: no strategy has a net edge after trading costs.** Ten pre-registered research
+- **The research verdict is honest: no strategy has a net edge after trading costs.** Eleven pre-registered research
   rounds tested stops, filters, new strategies, machine learning, longer holds, ten years of the full S&P 500,
-  "stocks in play" and a quant-style ranked basket. Each strategy either lost money after costs or turned out to be
-  market drift. So the engine runs every strategy in **shadow mode**: it records what it would have proposed and
+  "stocks in play", a quant-style ranked basket and linked stocks. Each either lost money after costs, turned out to be
+  market drift or missed the bar set in advance. So the engine runs every strategy in **shadow mode**: it records what it would have proposed and
   scores it later, which makes every trading day a forward test.
 
 | Round | Idea tested | Result |
@@ -33,6 +33,7 @@ trade.** Only approved trades go to the broker, and only to a paper (fake-money)
 | R8 | Full S&P 500, 2016-2023, per-sector tuning | ORB lost money in every year and sector |
 | R9 | Only "stocks in play" (news, gaps, volume) | Earnings drift real in 2016-21, reversed after |
 | R10 | Rank all 500 stocks daily, long/short basket | Signals real, baskets lose after costs |
+| R11 | Stocks that move together, plus pairs trading | No signal passed; pairs slightly positive but missed the bar |
 
 Read the plain-English story in **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)**.
 
@@ -126,7 +127,7 @@ the dashboard. Other commands: `daytrader scan` (setups on a past day), `backtes
 |---|---|
 | [DEMO.md](docs/DEMO.md) | A guided tour of the app on a real past day |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it's built: components, the trading day, the proposal lifecycle, paper-only safety |
-| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What ten research rounds found, in plain English, with charts |
+| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What eleven research rounds found, in plain English, with charts |
 | [RESEARCH.md](docs/RESEARCH.md) | The full lab notebook: protocol, pre-registrations, every result |
 | [SETUP.md](docs/SETUP.md) | Alpaca keys, Ollama, Gmail app password, login |
 

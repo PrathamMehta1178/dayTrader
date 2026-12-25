@@ -464,3 +464,43 @@ configs, 4 x 2 frozen runs, 12 post-hoc hedge rows).
 - Kept as plumbing: the snapshot builder (`research/panel.py`, one row per symbol-session, holdout
   guard), residual returns, the signal library (`research/signals.py`), the basket backtester with hold
   band, borrow, monthly block-bootstrap Sharpe and deflated Sharpe (`research/portfolio.py`).
+
+### R11 pre-registration (linked stocks, slower holds, market-hedged; written 2026-12-25 before any R11 result)
+Full specification, sanity checks and predictions: `backend/daytrader/research/exp_r11.py`.
+- **Question:** do stocks that move together signal each other? Correlation today is not a signal. It becomes one
+  only if a stock that drifts from its linked peers comes back, or follows them later.
+- **Peers:** the 10 S&P 500 members with the highest correlation of market-adjusted returns over the prior 252
+  sessions, refreshed monthly, any sector.
+- **Signals (8):** peergap5, peergap21, peergap5_nonews (reversal to peers); peerlead1, peerlead5, peermom21
+  (following peers); pcagap (15-factor PCA residual, Avellaneda & Lee); rev5d (R10's sector reversal, the control).
+  Horizons 5 and 21 sessions: 16 cells, Holm on discovery.
+- **Link test:** a surviving peer signal must beat the 95th percentile of 100 random same-sector peer sets.
+- **Baskets:** equal-weight composite, beta-neutral score, SPY hedge on the rest, 25 or 50 names a side, hold band
+  20% or 40%: 4 configs per horizon, one frozen each. Dividends included. **Pairs:** one classic 2-sigma config.
+- **Periods:** discovery 2016-21, check 2022-23, confirmation 2024-01..2026-09 (only if check net > 0). Holdout never
+  loaded. Check and confirmation were already seen for related signals, so a pass would be a lead, not proof.
+- **Pass bar:** confirmation net Sharpe >= 1.0 with CI > 0; net positive in check and confirmation at 1x and 2x costs;
+  >= 60% of months positive in both; deflated Sharpe > 0.95; net beta within 0.1.
+- **Predictions:** 2-4 of 16 cells survive, mostly reversal; linked peers add little over sector peers; gross 2-5 bps a
+  day against about 2 bps of costs; nothing passes.
+- **Amendments (2026-12-25, before any R11 step ran; signals, configs and pass bar unchanged):** (1) the label-shuffle
+  check uses the mean of 20 permutations with limit 0.001, because one permutation against 0.002 fails by luck about 12%
+  of the time; (2) false one-day jumps from wrongly recorded spin-offs, three wrong dividend/split days and one day of
+  bad prints are repaired by a fixed list. At that point only a no-dividend validation run of peergap5 existed.
+
+### R11 summary (linked stocks, slower holds, market-hedged, issue #80)
+**Verdict: no edge by the registered bar.** Full tables, checks and diagnostics: `docs/r11_report.md`.
+- **Step A: 0 of 16 cells survived**, so the basket track stopped there: no link test, no basket, and no 2022-26 look for
+  these signals. Closest: peergap5_nonews d5, IC +0.0114, t 2.39, Holm p 0.134. The 5-day reversal cells are positive
+  but too weak; lead-lag and every 21-session cell are indistinguishable from zero.
+- **Linked peers did not beat the sector control on size** (peergap5 +0.0099 against rev5d +0.0131 at d5). Step B, the
+  proper test of whether links matter, never ran.
+- **Pairs: fail, by one month.** Net bps a day +0.68 / +0.55 / +0.54 and Sharpe +0.58 / +0.81 / +1.02 in discovery /
+  check / confirmation (confirmation CI [+0.02, +2.11]), positive at 2x costs in all three. Check had 14 of 24 positive
+  months (58%, bar 60%). Every other requirement was met. The verdict was already fixed when confirmation was run.
+- **Read the pairs result with care.** It is about 1.4% a year on capital, the discovery gain disappears without its best
+  5 days, and the confirmation interval only just excludes zero. It is a small lead, not an edge.
+- **Prediction check:** wrong on step A (0 survivors against 2-4). Pairs "about 0 after costs" was close: slightly
+  positive. Right that nothing passes.
+- Kept as plumbing: dividend-adjusted daily bars with a holdout guard (`data/daily.py`), a list of 26 false price breaks
+  R10 did not know about, peer and pair formation (`research/links.py`), the gated runner (`research/r11.py`).
