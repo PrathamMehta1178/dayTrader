@@ -145,6 +145,6 @@ models moved the blue bars a little. None of them moved the blue bars past the o
 - **One lead, not a result:** after R10, hedging the 5-day basket's market exposure with SPY made +11.8 bps a day
   in 2024-26 (Sharpe 1.22), but it lost 5.2 bps a day in 2022-23. It was chosen after seeing the data, so it would
   need its own pre-registered round.
-- **No research round has used the holdout**, so a future candidate can get one honest final test.
+- **The holdout is still unused**, so a future candidate can get one honest final test.
 - **The forward test is running:** shadow-mode setups are scored every day in the Journal page, on data none of this
   research saw.
