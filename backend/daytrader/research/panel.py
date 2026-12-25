@@ -233,28 +233,41 @@ def load_snapshot() -> pd.DataFrame:
 SPLIT_RATIOS = np.array([2, 3, 4, 5, 10, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 10])
 PRICE_COLS = ["open", *T.keys(), "close", "high", "low"]
 VOL_COLS = ["vol", "vol_0945", "vol_1530", "vol_1555"]
+# Overnight jumps at an integer split ratio that were checked by hand (before any R10 result) and
+# are split-adjustment mismatches between archive files requested with different `asof` dates.
+# The scan also finds FRC 2023-03-13 (x0.327): a real crash, so it is NOT in this list.
+KNOWN_BREAKS = {("AA", "2016-11-01"), ("DD", "2017-01-03"), ("EVHC", "2016-12-02")}
 
 
-def repair_breaks(snap: pd.DataFrame, tol: float = 0.03) -> tuple[pd.DataFrame, list[tuple[str, str, float]]]:
-    """Back-adjust a symbol's earlier rows at an overnight jump within `tol` (log) of an integer
-    split ratio: a split-adjustment mismatch between files requested with different `asof`
-    dates (e.g. DD at 2017-01-03, x3.0). Real moves of that size at those exact ratios do not
-    occur in this sample (checked by hand before any R10 result). Returns the repaired table
-    and the breaks found."""
+def split_like_jumps(snap: pd.DataFrame, tol: float = 0.03) -> pd.DataFrame:
+    """Rows whose open / previous row's close is within `tol` (log) of an integer split ratio."""
     snap = snap.sort_values(["symbol", "day"]).reset_index(drop=True)
-    prev = snap.groupby("symbol")["close"].shift(1)
-    ratio = (snap["open"] / prev).to_numpy()
-    with np.errstate(invalid="ignore", divide="ignore"):
-        dist = np.nanmin(np.abs(np.log(ratio[:, None] / SPLIT_RATIOS[None, :])), axis=1)
-    hit = np.isfinite(ratio) & (dist < tol)
+    ratio = (snap["open"] / snap.groupby("symbol")["close"].shift(1)).to_numpy(dtype=float)
+    dist = np.full(len(ratio), np.inf)
+    ok = np.isfinite(ratio) & (ratio > 0)
+    dist[ok] = np.abs(np.log(ratio[ok, None] / SPLIT_RATIOS[None, :])).min(1)
+    out = snap.loc[dist < tol, ["symbol", "day"]].copy()
+    out["ratio"] = ratio[dist < tol]
+    return out
+
+
+def repair_breaks(snap: pd.DataFrame, known: set[tuple[str, str]] = KNOWN_BREAKS) -> tuple[pd.DataFrame, list[tuple[str, str, float]]]:
+    """Back-adjust a symbol's earlier rows at each KNOWN split-adjustment break (prices x ratio,
+    volumes / ratio). Returns the repaired table and the breaks applied."""
+    snap = snap.sort_values(["symbol", "day"]).reset_index(drop=True)
     breaks = []
-    if hit.any():
-        factor = np.ones(len(snap))
-        for i in np.flatnonzero(hit):
-            sym = snap.at[i, "symbol"]
-            breaks.append((sym, str(snap.at[i, "day"].date()), float(ratio[i])))
-            earlier = (snap["symbol"].to_numpy() == sym) & (np.arange(len(snap)) < i)
-            factor[earlier] *= ratio[i]
+    factor = np.ones(len(snap))
+    syms = snap["symbol"].to_numpy()
+    days = snap["day"].dt.strftime("%Y-%m-%d").to_numpy()
+    for sym, day in sorted(known):
+        hit = np.flatnonzero((syms == sym) & (days == day))
+        if not len(hit) or hit[0] == 0 or syms[hit[0] - 1] != sym:
+            continue
+        i = hit[0]
+        r = float(snap.at[i, "open"] / snap.at[i - 1, "close"])
+        breaks.append((sym, day, round(r, 4)))
+        factor[(syms == sym) & (np.arange(len(snap)) < i)] *= r
+    if breaks:
         snap[PRICE_COLS] = snap[PRICE_COLS].mul(factor, axis=0).astype("float32")
         snap[VOL_COLS] = snap[VOL_COLS].div(factor, axis=0).astype("float32")
     return snap, breaks

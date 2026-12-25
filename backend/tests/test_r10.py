@@ -396,7 +396,11 @@ def test_repair_breaks_back_adjusts_split_mismatch_only():
     for k, (o, c) in enumerate([(50, 50), (75, 76)]):  # +50%: a real move, left alone
         rows.append({"symbol": "BBB", "day": pd.Timestamp("2017-01-02") + pd.Timedelta(days=k),
                      **{col: float(c) for col in P.SNAP_COLS}, "open": float(o)})
-    snap, breaks = P.repair_breaks(pd.DataFrame(rows))
+    df = pd.DataFrame(rows)
+    assert P.split_like_jumps(df)["symbol"].tolist() == ["AAA"]
+    snap, breaks = P.repair_breaks(df, known={("AAA", "2017-01-04"), ("BBB", "2017-01-03")})
+    assert [b[0] for b in breaks] == ["AAA", "BBB"]
+    snap, breaks = P.repair_breaks(df, known={("AAA", "2017-01-04")})
     assert [b[0] for b in breaks] == ["AAA"]
     a = snap[snap["symbol"] == "AAA"]
     assert a["close"].iloc[1] == pytest.approx(51 * 153 / 51)  # earlier prices scaled by the ratio
