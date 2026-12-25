@@ -464,3 +464,22 @@ configs, 4 x 2 frozen runs, 12 post-hoc hedge rows).
 - Kept as plumbing: the snapshot builder (`research/panel.py`, one row per symbol-session, holdout
   guard), residual returns, the signal library (`research/signals.py`), the basket backtester with hold
   band, borrow, monthly block-bootstrap Sharpe and deflated Sharpe (`research/portfolio.py`).
+
+### R11 pre-registration (linked stocks, slower holds, market-hedged; written 2026-12-25 before any R11 result)
+Full specification, sanity checks and predictions: `backend/daytrader/research/exp_r11.py`.
+- **Question:** do stocks that move together signal each other? Correlation today is not a signal. It becomes one
+  only if a stock that drifts from its linked peers comes back, or follows them later.
+- **Peers:** the 10 S&P 500 members with the highest correlation of market-adjusted returns over the prior 252
+  sessions, refreshed monthly, any sector.
+- **Signals (8):** peergap5, peergap21, peergap5_nonews (reversal to peers); peerlead1, peerlead5, peermom21
+  (following peers); pcagap (15-factor PCA residual, Avellaneda & Lee); rev5d (R10's sector reversal, the control).
+  Horizons 5 and 21 sessions: 16 cells, Holm on discovery.
+- **Link test:** a surviving peer signal must beat the 95th percentile of 100 random same-sector peer sets.
+- **Baskets:** equal-weight composite, beta-neutral score, SPY hedge on the rest, 25 or 50 names a side, hold band
+  20% or 40%: 4 configs per horizon, one frozen each. Dividends included. **Pairs:** one classic 2-sigma config.
+- **Periods:** discovery 2016-21, check 2022-23, confirmation 2024-01..2026-09 (only if check net > 0). Holdout never
+  loaded. Check and confirmation were already seen for related signals, so a pass would be a lead, not proof.
+- **Pass bar:** confirmation net Sharpe >= 1.0 with CI > 0; net positive in check and confirmation at 1x and 2x costs;
+  >= 60% of months positive in both; deflated Sharpe > 0.95; net beta within 0.1.
+- **Predictions:** 2-4 of 16 cells survive, mostly reversal; linked peers add little over sector peers; gross 2-5 bps a
+  day against about 2 bps of costs; nothing passes.
