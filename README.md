@@ -39,17 +39,17 @@ Read the plain-English story in **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMA
 ## How a trade flows
 
 ```mermaid
-flowchart LR
-    A[1-min bars<br/>Alpaca] --> B[Rule strategies<br/>ORB, VWAP<br/>record every check]
-    B --> C{Gates<br/>strategy enabled?<br/>ML expected R<br/>risk limits<br/>3 a day}
-    C -- fail --> S[SHADOW<br/>logged, scored later]
-    C -- pass --> D[Proposal<br/>+ LLM rationale<br/>+ email]
-    D --> E[Trader reviews<br/>the dashboard]
+flowchart TD
+    A[1-min bars from Alpaca] --> B[Rule strategies: ORB, VWAP<br/>every check recorded]
+    B --> C{"Gates: strategy enabled?<br/>ML expected R, risk limits, 3 a day"}
+    C -- fail --> S[SHADOW: logged, scored later]
+    C -- pass --> D[Proposal + LLM rationale + email]
+    D --> E[Trader reviews on the dashboard]
     E -- reject --> R[REJECTED]
-    E -- approve --> F[Re-check price<br/>and risk]
+    E -- approve --> F[Re-check price and risk]
     F -- stale --> X[EXPIRED]
-    F -- ok --> G[Paper bracket order<br/>entry, stop, target]
-    G --> H[Fill, exit,<br/>or 15:55 flatten]
+    F -- ok --> G[Paper bracket order: entry, stop, target]
+    G --> H[Fill, exit, or 15:55 flatten]
 ```
 
 1. **Rule strategies** watch 1-minute bars. A setup appears only when every rule passes, and each rule records its
