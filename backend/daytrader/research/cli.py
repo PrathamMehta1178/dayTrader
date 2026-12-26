@@ -262,3 +262,23 @@ def r11(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
+def r12(
+    part: str = typer.Option("all", help="index, stocks or all"),
+    out: str = typer.Option("", help="Also write the markdown tables to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R12: exploratory search: index intraday momentum, filter pairs, and a strength score for sizing."""
+    from pathlib import Path
+
+    from .r12 import run
+
+    if part not in ("all", "index", "stocks"):
+        raise typer.BadParameter("index, stocks or all", param_hint="--part")
+    t0 = time.time()
+    md = run(part, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
