@@ -266,7 +266,7 @@ def r11(
 
 @app.command()
 def r12(
-    part: str = typer.Option("all", help="index, stocks or all"),
+    part: str = typer.Option("all", help="index, robustness, stocks or all"),
     out: str = typer.Option("", help="Also write the markdown tables to this file"),
     no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
 ) -> None:
@@ -275,8 +275,8 @@ def r12(
 
     from .r12 import run
 
-    if part not in ("all", "index", "stocks"):
-        raise typer.BadParameter("index, stocks or all", param_hint="--part")
+    if part not in ("all", "index", "robustness", "stocks"):
+        raise typer.BadParameter("index, robustness, stocks or all", param_hint="--part")
     t0 = time.time()
     md = run(part, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
     print(md)

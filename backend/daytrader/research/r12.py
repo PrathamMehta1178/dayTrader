@@ -37,6 +37,7 @@ PERIODS = {
     "2024-26": (date(2024, 1, 2), date(2026, 9, 30)),
 }
 INDEXES = ("QQQ", "SPY", "IWM")
+UNSEEN = ("XLK", "SMH", "DIA", "XLF", "XLE", "GLD", "TLT")  # funds never looked at before the rules were fixed
 INDEX_COST = 1.0  # bps per round trip: a 1-cent spread on these funds plus a margin
 CUTOFFS = (0.0, 0.0025, 0.005, 0.0075, 0.01, 0.0125, 0.015, 0.02)
 OFFSETS = range(0, 30, 3)
@@ -107,6 +108,15 @@ def load_index(sym: str) -> dict[str, np.ndarray]:
     if len(old) != 8 or not new:
         raise FileNotFoundError(f"{sym}: need 2016-2023 yearly files and 2024+ daily files in {c}")
     return to_matrix(pd.concat([pd.read_parquet(p) for p in old + new]))
+
+
+def load_unseen(sym: str) -> dict[str, np.ndarray]:
+    files = sorted((get_settings().cache_dir / "sip_split_archive_r12" / sym).glob("*.parquet"))
+    if len(files) != 11:
+        raise FileNotFoundError(f"{sym}: need yearly files 2016-2026 in sip_split_archive_r12")
+    a = to_matrix(pd.concat([pd.read_parquet(p) for p in files]))
+    a["n"] = np.where(a["n"] >= 340, M, a["n"])  # thinner funds have minutes without trades; early closes stay below 340
+    return a
 
 
 def noise_trades(a: dict, look: int = 14, step: int = 30, mult: float = 1.0, start: int = 30, delay: int = 0) -> pd.DataFrame:
@@ -263,6 +273,36 @@ def index_study(progress=print) -> tuple[list[dict], list[str]]:
                 md.append(f"| QQQ {lab} | " + " | ".join(fmt(c[p]) for p in PERIODS) + " |")
     md += ["", f"Rules with an interval above zero in all three periods, over all three funds: {good} of {len(INDEXES) * len(simple_rules(a))}.", ""]
     return log, md
+
+
+def robustness_study(progress=print) -> tuple[list[dict], list[str]]:
+    """Is the QQQ lead overfitted? Year by year, without its best days, and on funds never tested before."""
+    a = load_index("QQQ")
+    x = daily(pooled(a), a["days"]) * 10  # dollars a day on $100,000
+    md = ["### QQQ by year (dollars on $100,000, ten clock offsets, 1 bp round trip)", "",
+          "| Year | Result | Without its best 5 days |", "|---|---|---|"]
+    md += [f"| {y} | {g.sum():+,.0f} | {g.sum() - g.nlargest(5).sum():+,.0f} |" for y, g in x.groupby(x.index.year)]
+    rest = x[x.index.year != 2018]
+    top = x.nlargest(10)
+    late = x[in_period(x.index, "2024-26")]
+    md += ["", f"The best 10 days made {top.sum() / x.sum():.0%} of the total. The best was {top.index[0].date()} ({top.iloc[0]:+,.0f}); without it, "
+               f"2024-26 falls from {late.sum():+,.0f} to {late.sum() - late.max():+,.0f}. Without 2018 the t-stat is "
+               f"{rest.mean() / rest.std() * len(rest) ** 0.5:.2f}.", "",
+           "### Same rules on funds never tested before (net bps per trade)", "",
+           "| Fund | " + " | ".join(PERIODS) + " | t, all years | Years up |", "|---|" + "---|" * (len(PERIODS) + 2)]
+    log = []
+    for s in UNSEEN:
+        progress(f"unseen fund {s}")
+        a = load_unseen(s)
+        t = pooled(a)
+        k = {p: in_period(t["day"], p) for p in PERIODS}
+        c = {p: cell(t["g"][k[p]] - INDEX_COST, t["day"][k[p]]) for p in PERIODS}
+        x = daily(t, a["days"])
+        md.append(f"| {s} | " + " | ".join(fmt(c[p]) for p in PERIODS) + f" | {x.mean() / x.std() * len(x) ** 0.5:+.2f} | "
+                  f"{int((x.groupby(x.index.year).sum() > 0).sum())} of 11 |")
+        log.append({"name": f"r12-unseen-{s}", "cells": c, "days": {p: t["day"][k[p]].nunique() for p in PERIODS},
+                    "gross": {p: float(t["g"][k[p]].mean()) for p in PERIODS}, "cost": INDEX_COST, "desc": "noise area, ten clocks, fund not tested before"})
+    return log, md + [""]
 
 
 # ------------------------------------------------------------------------------------------------
@@ -438,7 +478,7 @@ def write_log(rows: list[dict]) -> int:
 
 def run(part: str = "all", progress=print, log: bool = True) -> str:
     rows, md = [], []
-    for name, fn in (("index", index_study), ("stocks", stock_study)):
+    for name, fn in (("index", index_study), ("robustness", robustness_study), ("stocks", stock_study)):
         if part in ("all", name):
             r, m = fn(progress)
             rows, md = rows + r, md + m
