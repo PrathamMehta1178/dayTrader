@@ -5,7 +5,7 @@ US stocks using free data. Nothing passed. The strategies are real and the signa
 profit per trade is smaller than what it costs to trade. That is why every strategy in the app runs in **shadow mode**.
 
 This page is the readable version. The full lab notebook is [RESEARCH.md](RESEARCH.md); every run is a row in
-[experiments.csv](experiments.csv) (804 rows); four rounds have full reports:
+[experiments.csv](experiments.csv) (825 rows); four rounds have full reports:
 [r8_report.md](r8_report.md), [r10_report.md](r10_report.md), [r11_report.md](r11_report.md) and
 [r12_report.md](r12_report.md).
 
@@ -132,7 +132,8 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   were positive in 2022-23 and it needed 15. It is also tiny: about 1.4% a year.
 
 - **R12, index funds and strength.** Riding unusually large moves in QQQ made money in all three periods, because it costs
-  far less to trade than single stocks. The recent profit is small enough to be luck. Betting more on days when QQQ had
+  far less to trade than single stocks. But one year (2018) made about a third of the profit, one day
+  made most of the 2024-26 part, and five of seven other funds lost money with the same rules. Betting more on days when QQQ had
   already moved over 1% helped, but it multiplies losses too. For single stocks, the best filter pairs of 2016-21
   lost money afterwards, and the model's most confident picks were no better than the rest. This was a free search, so it
   counts for less than the pre-registered rounds.

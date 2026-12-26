@@ -512,6 +512,8 @@ so there was no pre-registration. Choices were made on 2016-21 and read on 2022-
   averaged over ten clock offsets, Sharpe +0.98 / +1.78 / +0.54. The 2024-26 t-stat is 0.90. SPY faded and IWM lost.
 - **Strength = move since yesterday's close above 1%** (picked on 2016-21): Sharpe +1.12 / +1.90 / +0.69. Strong minus weak
   in 2024-26 is not significant.
+- **Overfitting checks:** 2018 made about a third of the total and the best 10 days nearly half. On seven unseen funds it worked
+  on XLK and SMH and lost overall on DIA, XLF, XLE, GLD and TLT.
 - **Stock filter pairs:** best 50 of 1,974 went from +23.5 bps to -10.1 and -9.3 out of sample. **Strength model:** strongest
   1% net -10.4 / -15.0 / +42.5 bps, so the sign depends on the period.
 - **Next, if wanted:** record QQQ trades in shadow with these exact rules. Do not tune them on these years again.

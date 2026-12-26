@@ -4,11 +4,15 @@
 part (2024-26) is too weak to tell from luck. Strength scores for individual stocks failed.
 
 This round was a free search, not pre-registered, at the user's request. Choices were made on 2016-21 only and then
-read on the later years. Nothing dated 2026-10-01 or later was loaded. About 2,070 configurations were tried in total (92
-on index funds, 1,974 stock filter pairs, 6 strength tiers), so some good-looking cells are expected by luck.
+read on the later years. Nothing dated 2026-10-01 or later was loaded. About 2,080 configurations were tried in total (97
+on index funds, 7 on funds not seen before, 1,974 stock filter pairs, 6 strength tiers), so some good-looking cells are expected by luck.
 
 - **QQQ, published rules:** positive in 2016-21, 2022-23 and 2024-26, for longs and shorts, with almost no correlation to
   the market. It survives fills 5 minutes late.
+- **The profit is lumpy.** 2018 alone made about a third of the ten-year total, and the best 10 days nearly half. One day,
+  2025-04-09, made most of the 2024-26 profit.
+- **It did not carry over to most other funds.** On seven funds never tested before, it worked on the two technology ones
+  (XLK, SMH), which move with QQQ, and lost overall on the other five (DIA, XLF, XLE, GLD, TLT).
 - **The published clock time was lucky.** Averaged over ten start times, 2024-26 drops from +4.2 to +2.3 bps a trade, and the
   interval includes zero.
 - **It is not general.** SPY faded after 2023, as outside replications found. IWM lost. An exploratory run on the 60 most
@@ -26,6 +30,36 @@ part after that is untouched by their authors' choices.
 
 Rerun with `daytrader research r12 --no-log`. Code: `backend/daytrader/research/r12.py`. QQQ and IWM minute bars for
 2016-2023 live in the cache folder `sip_split_archive_r12`.
+
+### QQQ by year (dollars on $100,000, ten clock offsets, 1 bp round trip)
+
+| Year | Result | Without its best 5 days |
+|---|---|---|
+| 2016 | +369 | -6,892 |
+| 2017 | +951 | -5,781 |
+| 2018 | +29,264 | +13,224 |
+| 2019 | -824 | -7,404 |
+| 2020 | +8,664 | -2,835 |
+| 2021 | +2,983 | -3,580 |
+| 2022 | +18,089 | +6,243 |
+| 2023 | +11,744 | +5,296 |
+| 2024 | +7,549 | -1,170 |
+| 2025 | +2,173 | -14,140 |
+| 2026 | +2,875 | -4,352 |
+
+The best 10 days made 44% of the total. The best was 2025-04-09 (+9,281); without it, 2024-26 falls from +12,597 to +3,316. Without 2018 the t-stat is 2.37.
+
+### Same rules on funds never tested before (net bps per trade)
+
+| Fund | 2016-21 | 2022-23 | 2024-26 | t, all years | Years up |
+|---|---|---|---|---|---|
+| XLK | +2.6 [-0.2, +5.4] (n 12,037) | +6.1 [+0.8, +12.0] (n 4,470) | +4.0 [-1.5, +10.3] (n 5,358) | +2.96 | 9 of 11 |
+| SMH | +4.0 [+0.6, +7.2] (n 12,145) | +4.1 [-2.4, +11.6] (n 4,442) | +6.1 [-1.2, +14.8] (n 5,232) | +2.98 | 9 of 11 |
+| DIA | -0.7 [-2.9, +1.7] (n 12,440) | -0.1 [-3.4, +3.6] (n 4,833) | -1.8 [-4.1, +0.7] (n 6,104) | -1.04 | 2 of 11 |
+| XLF | -1.5 [-4.5, +1.2] (n 12,224) | -1.2 [-5.4, +3.3] (n 4,295) | -2.2 [-4.9, +0.8] (n 5,905) | -1.68 | 2 of 11 |
+| XLE | -2.0 [-5.1, +1.1] (n 13,299) | -4.9 [-10.8, +1.4] (n 4,200) | -2.6 [-6.2, +1.4] (n 5,821) | -2.20 | 3 of 11 |
+| GLD | -1.4 [-2.9, +0.1] (n 11,656) | +2.0 [-0.5, +4.8] (n 4,021) | -0.7 [-3.9, +2.6] (n 5,645) | -0.81 | 4 of 11 |
+| TLT | -0.7 [-2.2, +0.9] (n 12,950) | +0.4 [-2.7, +3.6] (n 4,547) | -1.4 [-3.3, +0.5] (n 5,591) | -1.03 | 4 of 11 |
 
 ### Published rules, unchanged (net bps per trade, 1 bp round trip)
 
