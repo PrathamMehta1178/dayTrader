@@ -41,12 +41,19 @@ def cut_vix(raw: str) -> pd.Series:
 
 def fetch_vix(path: Path | None = None) -> Path:
     """Download VIXCLS once (public, no key, generic client) and save it, cut at the last dev day."""
-    import urllib.request
+    import shutil
+    import subprocess
 
     path = path or get_settings().cache_dir / INDEX_DIR / VIX_FILE
-    req = urllib.request.Request(VIX_URL, headers={"User-Agent": "research-client/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 (fixed https address)
-        s = cut_vix(r.read().decode())
+    agent = "Mozilla/5.0 (research client)"
+    if shutil.which("curl"):  # FRED drops Python's own HTTPS client on this machine; curl gets through
+        raw = subprocess.run(["curl", "-sS", "-f", "-m", "180", "-A", agent, VIX_URL], capture_output=True, text=True, check=True).stdout
+    else:
+        import urllib.request
+
+        with urllib.request.urlopen(urllib.request.Request(VIX_URL, headers={"User-Agent": agent}), timeout=180) as r:  # noqa: S310
+            raw = r.read().decode()
+    s = cut_vix(raw)
     check_no_holdout(s.index.date)
     path.parent.mkdir(parents=True, exist_ok=True)
     s.to_csv(path, index_label="observation_date")
