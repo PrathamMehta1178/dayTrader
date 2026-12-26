@@ -318,3 +318,20 @@ def r13(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
+def r14(
+    out: str = typer.Option("", help="Also write the markdown tables to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R14: can inputs known at 10:00 flag the days R12's QQQ momentum pays? Filter and sizing against every signal."""
+    from pathlib import Path
+
+    from .r14 import run_all
+
+    t0 = time.time()
+    md, _ = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
