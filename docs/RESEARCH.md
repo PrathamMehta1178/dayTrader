@@ -530,3 +530,22 @@ so there was no pre-registration. Choices were made on 2016-21 and read on 2022-
 - **Best, not a pass:** QQQ above its 200-day average, R12 momentum otherwise: $69,115 against $67,198 for holding QQQ, worst drop 27% against 35%. The lead comes from
   2018 and 2022, the years behind R12's lead.
 - Nasdaq-100 since 1986: the never-sell rule won 190 of 190 trades and was stuck for 14.7 years in one of them.
+
+### R14 pre-registration (predict trend days by 10:00, issue #86; written 2026-12-26 before any R14 result)
+Full rules, event tables, sources and predictions: `backend/daytrader/research/exp_r14.py`.
+- **Question:** using only what is known by 10:00 ET, can we flag the days on which R12's QQQ momentum (ten clocks, 1 bp round
+  trip) pays, well enough that trading only flagged days, or sizing up on them, beats taking every signal after costs?
+- **Unit:** one row per full QQQ session R12 evaluates. **Money target:** that day's net bps (`r12.daily`). **Plain target**
+  (descriptive): |close / price at 10:00 - 1| above the 14-day mean |open-to-close| move.
+- **Inputs (16, all causal at 10:00):** gap and |gap| vs its 14-day mean; 09:30-10:00 return and its size vs its 14-day mean;
+  first-30-minute range vs its 14-day mean; first-30-minute volume vs its 20-day mean; 14-day mean daily range; prior VIX close;
+  NR7; FOMC statement day, CPI day, monthly options expiry; Monday, Friday; next to a holiday or early close; S&P 500 breadth at
+  10:00 (dropped if any year's coverage is below 90%).
+- **Step A (2016-21):** tercile tables, top minus bottom with a month-bootstrap interval, Holm over the inputs. **Step B:** ridge
+  (penalty by time-series CV inside 2016-21) and an equal-weight score of the Holm survivors, frozen. **Step C:** top-third filter
+  and 2x / 1x / 0.5x sizing against every signal, judged on 2022-23 and 2024-26.
+- **Pass bar (per use and score):** beats every signal in both later periods; month-bootstrap interval of the mean daily gain over
+  2022-26 above zero; still beats it at 2 bp and without the 10 best every-signal days; sizing's worst drop no deeper than 1.5x.
+- **Caveat:** QQQ momentum was chosen in R12 with 2022-26 in view, so a pass is a lead.
+- **Prediction:** the inputs predict how big the day's move is but not whether momentum pays; a small gain that misses the interval
+  bar; news shocks such as 2025-04-09 are not flagged. Nothing passes.
