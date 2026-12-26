@@ -84,6 +84,67 @@ def test_check_rejects_shadow_talk_for_a_tradable_proposal():
     assert not v.ok and "shadow" in v.problems[0]
 
 
+PLAN = {"entry": 100.0, "stop": 99.0, "target": 102.0}
+PLAN_FACTS = "Entry: 100.00\nStop: 99.00\nTarget: 102.00\nShares: 250\nMax loss if the stop is hit: $250.00"
+
+
+@pytest.mark.parametrize("text,why", [
+    ("This is a short position entered at 100.00 with a stop at 99.00.", "wrong direction"),
+    ("All checks passed at 100.00, with 250 shares and a stop at 99.00.", "a check failed"),
+    ("Entry is 102.00 and the target is 100.00, with 250 shares in total.", "wrong entry"),
+    ("Entry 100.00 and the stop is set at 102.00, with 250 shares in total.", "wrong stop"),
+    ("From 100.00 the stock should climb to 102.00 with 250 shares held.", "prediction"),
+    ("The stock is going to rally from 100.00 to 102.00 before the close.", "prediction"),
+    ("A great opportunity at 100.00 with a stop at 99.00 and 250 shares.", "prediction"),
+])
+def test_check_rejects_text_that_contradicts_the_proposal(text, why):
+    v = check(text, PLAN_FACTS, side="long", levels=PLAN, any_failed=True)
+    assert not v.ok and why in " ".join(v.problems)
+
+
+@pytest.mark.parametrize("text", [
+    "The entry is 100, the stop loss is 99 and the target price is $102.00, for 250 shares.",
+    "Max loss if the stop is hit is $250.00. All strategy checks passed; a risk check failed.",
+    "Long at 100.00 in a short-term move above VWAP. If the stop should be hit, the loss is $250.00.",
+])
+def test_check_accepts_correct_plans_in_other_words(text):
+    v = check(text, PLAN_FACTS, side="long", levels=PLAN, any_failed=True)
+    assert v.ok, v.problems
+
+
+DRIVERS = {"Relative volume": 0.4, "RSI": -0.2, "ATR %": 0.1}
+
+
+@pytest.mark.parametrize("text,wrong", [
+    ("Entry 100.00. The score was driven by relative volume but pushed down by RSI and ATR %.", ["ATR %"]),
+    ("Entry 100.00, 250 shares.\n- ATR % (value) pushed the score down.\n- RSI pushed the score down.", ["ATR %"]),
+    ("Entry 100.00. The score was driven by relative volume but pushed down by RSI and ATR%.", ["ATR %"]),
+    ("Entry 100.00. Relative volume and ATR % pushed the score up, while RSI pushed it down.", []),
+    ("Entry 100.00. It was pushed up by relative volume, but pushed down by RSI. Stop 99.00.", []),
+    ("Entry 100.00, 250 shares. Relative volume pushed the model score up but RSI pushed the score up.", ["RSI"]),
+])
+def test_check_catches_model_drivers_with_the_wrong_direction(text, wrong):
+    v = check(text, PLAN_FACTS, drivers=DRIVERS)
+    assert v.problems == ([f"wrong direction for model driver: {', '.join(wrong)}"] if wrong else [])
+
+
+def test_check_catches_the_wrong_dollar_loss():
+    facts = PLAN_FACTS + "\nRisk budget: $500.00"
+    for bad in ("Entry 100.00 and stop 99.00, limiting risk to $500.00 overall.", "Entry 100.00. The max loss is $500.00 on 250 shares."):
+        assert check(bad, facts, max_loss=250.0).problems == ["wrong max loss: $500.00"]
+    good = "Entry 100.00. Max loss if the stop is hit: $250.00, within the risk budget of $500.00."
+    assert check(good, facts, max_loss=250.0).ok
+
+
+def test_template_never_contradicts_its_own_proposal():
+    for kw in ({}, {"side": "short"}, {"ml": None}, {"shadow": "risk_blocked: x"}):
+        f = from_proposal(pdict(**kw))
+        v = check(template.explain(f), f.text(), side=f.side, any_failed=bool(f.failed),
+                  levels={"entry": f.entry, "stop": f.stop, "target": f.target},
+                  drivers={c["label"]: c["contribution"] for c in f.contributions}, max_loss=f.max_loss)
+        assert v.ok, (kw, v.problems)
+
+
 def test_prompt_only_asks_about_what_exists():
     live = from_proposal(pdict(ml=None))
     _, user = build_prompt(live)

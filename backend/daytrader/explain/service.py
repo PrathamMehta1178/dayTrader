@@ -120,7 +120,12 @@ def explain(p: dict[str, Any], client: OllamaClient | None, *, attempts: int = 2
             continue
         total_ms += reply.latency_ms
         text = tidy(reply.text)
-        v = check(text, f.text(), shadow=f.is_shadow)
+        v = check(
+            text, f.text(), shadow=f.is_shadow, side=f.side,
+            levels={"entry": f.entry, "stop": f.stop, "target": f.target},
+            any_failed=bool(f.failed), max_loss=round(f.max_loss, 2) if f.shares else None,
+            drivers={c["label"]: float(c["contribution"]) for c in f.contributions},
+        )
         if v.ok:
             return Explanation(text, "llm", reply.model, total_ms, attempts=n)
         unsupported = v.unsupported

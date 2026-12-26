@@ -98,7 +98,8 @@ A LightGBM model scores each setup. There are two kinds, and every score is show
 - **Before costs** (`ml/train.py`, target `gross_cls`, the `daytrader train` default): the chance of reaching the target
   before the stop, turned into expected R. The only model saved so far, `20261221-150852`, is this kind.
 - **After costs** (`ml/netr.py`, the `net_*` targets): trained on net R from the backtester's fill simulator
-  (`backtest.simulate_fill`, `costs.py`), with a 1-day embargo between training and validation.
+  (`backtest.simulate_fill`, `costs.py`), with a 1-day embargo between training and validation. Five models that differ only in random seed are averaged,
+  both when testing and when scoring.
 
 Both train walk-forward by day, drop the locked holdout first, and report on the test period how well predicted
 probabilities matched what happened (`ml/calibration.py`). SHAP values (`ml/model.py`) list the features that pushed the
@@ -127,7 +128,8 @@ approvable, and later scored as a forward test. The same engine runs live (`engi
 
 ### Explanations (`explain/`)
 `explain/facts.py` turns the trail into a fact sheet, and Ollama (`qwen2.5:7b`, local and free) writes 3-5 plain
-sentences from it. `explain/validate.py` rejects any text that contains a number not in the facts. In that case, or
+sentences from it. `explain/validate.py` rejects text with a number that isn't in the facts, the wrong direction or plan
+levels, or common wording for predictions and advice. It is a rule filter, not a judge of meaning. If it rejects, or
 when Ollama is down, a template (`explain/template.py`) is used instead. **The LLM explains; it never decides.**
 
 ### Notifications (`notify/`, `followup.py`)

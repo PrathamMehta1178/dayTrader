@@ -166,6 +166,10 @@ def r8_report(out: str = typer.Option("", help="Also write the markdown report t
 
     t0 = time.time()
     md = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
+
 
 @app.command()
 def news(

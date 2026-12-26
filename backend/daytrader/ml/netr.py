@@ -378,7 +378,14 @@ def run(ds: pd.DataFrame, v: Variant, test_frac: float = 0.2, n_folds: int = 4, 
     )
 
 
-def fit_final(ds: pd.DataFrame, v: Variant, iso: IsotonicRegression | None = None):
-    """Production model (single model, first seed) on all DEV days (holdout excluded)."""
+def fit_final(ds: pd.DataFrame, v: Variant) -> list:
+    """Production models on all DEV days (holdout excluded): one per seed. The scorer averages them
+    exactly as `fit_predict` does, because the calibration and threshold were chosen on that average."""
+    if v.per_strategy:
+        raise ValueError("a per-strategy variant cannot be saved: the scorer loads one model for all strategies")
     ds = dev_only(ds)
-    return _fit_one(v.target, matrix(ds, v.features), label(ds, v.target), v.seeds[0] if v.seeds else 7, v.params)
+    X, y = matrix(ds, v.features), label(ds, v.target)
+    models = [_fit_one(v.target, X, y, seed, v.params) for seed in v.seeds]
+    if not models or any(m is None for m in models):
+        raise ValueError("no model to save: no seeds, or only one class in the labels")
+    return models

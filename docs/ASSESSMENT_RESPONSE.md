@@ -1,4 +1,8 @@
-# Response to the initial repository assessment
+# Response to the repository assessments
+
+Two reviews were received on 2026-12-25: a documentation-level one (part 1) and a code-level one (part 2).
+
+# Part 1: initial assessment
 
 The assessment reviewed the documentation only and listed ten questions (G1-G10) to check against the source. This is
 that check, done on 2026-12-25 against commit `1770bcf`. It was made by Claude Code, which also wrote much of this
@@ -25,7 +29,7 @@ change as this document. Four remain open.
 
 | ID | Status | Evidence |
 |---|---|---|
-| **G1** Code matches docs | Mostly verified | Every module in the architecture map exists. 548 backend and 53 frontend tests pass. Not exercised here: real Gmail and a full live paper day (#30-#33) |
+| **G1** Code matches docs | Mostly verified | Every module in the architecture map exists. The backend and frontend tests pass. Not exercised here: real Gmail and a full live paper day (#30-#33) |
 | **G2** Point-in-time data | Mostly verified | Bars are timezone-aware; naive times are refused. Index membership is by date from R8 on. Causality tests cover indicators, features and research signals. Limits: price caches don't store when they were downloaded, and the 109-name universe was picked from today's large stocks |
 | **G3** Reproducible records | Gaps fixed | Fixes 3-5. Older models and cached datasets don't have these records |
 | **G4** Leakage | One serious gap fixed | Fix 1. Splits are by day in time order, and intraday trades end the same day, so labels don't overlap across days |
@@ -60,3 +64,30 @@ for this check. The assessment's reading is right: no validated advantage has be
 | Live data gaps | After a dropped connection, missed bars are not refilled, so VWAP and volume can be off until the app restarts | Before relying on live signals or the shadow record |
 | Replace the saved model | It was trained on holdout data and before costs. It is only used to grade shadow signals today | With the next model |
 | Real-world checks (#30-#33) | Gmail delivery and a full paper day have not been confirmed | Needs the owner |
+
+# Part 2: code-level audit
+
+This audit read the source but ran nothing. Each finding below was checked against the code and, where possible, by
+running it. **Its main finding (G1) was correct, and part 1 had missed it.**
+
+| ID | Verdict | What was found or done |
+|---|---|---|
+| **G1 / M1** Tested model differs from saved model | **Correct, fixed** | The `net_*` training averaged 5 models for its test, threshold and calibration, but saved only the first. All 5 are now saved and averaged the same way, and a test checks that the saved scorer gives the tested scores. No saved model was affected: the only one here comes from the older single-model path |
+| **G2 / M3, M4, M7** Can't reproduce from the ZIP | Correct, partly fixed | New models and datasets record code revision, data hash, settings and seeds. The price data is too large for the repository and is not published, so an outside reviewer still can't rerun the research |
+| **G3 / M5** Holdout | Correct, but the audit missed a leak | The log does show no holdout runs. However, the older training command read the holdout, and the first model was tested on it (part 1, fixes 1 and 9). "Untouched" is only true of the research rounds |
+| **G4 / M2** Threshold picked on the same data it is scored on | Correct, already handled | The code labels that number optimistic, and the command prints only the separate TEST result |
+| **G5 / M6** Costs are assumed, not measured | Correct, open | There are no paper fills yet to compare against. `ARCHITECTURE.md` lists what the simulation leaves out |
+| **M8** Two kinds of score | Correct, fixed | Each score has its own label (part 1, fix 2) |
+| **G6** Explanation checker is basic | **Correct, improved** | Five deliberately wrong explanations all passed the old checker. It now also rejects the wrong direction, swapped entry, stop or target, "all checks passed" when one failed, the wrong dollar loss, a model driver said to push the score the wrong way, and more forms of prediction and advice. The local model made the last two mistakes in real runs. It is still a set of rules: a wrong statement in other words can pass, so the recorded checks and numbers are what to trust. Fallback reasons were already stored with each proposal, but nothing summarises them |
+| **G7** Drift and model retirement | Correct, open | Same as G8 in part 1 |
+| **G8** CI checks | Partly fixed | CI now checks for syntax errors, undefined names and unused code (`ruff`). This exposed a `r8-report --out` option that did nothing, now fixed. Type checks and scheduled dependency or secret scans are still missing |
+| **G9** Real broker behaviour | Correct, open | Duplicate submits, partial fills, restarts and early closes have mocked tests. A real paper session is still needed (#32, #33) |
+
+## One-off scans (2026-12-25)
+
+- **Secrets:** a search of the git history for Alpaca and GitHub key patterns found only the fake key in a test. `.env` was never committed.
+- **Frontend packages:** no known vulnerabilities.
+- **Backend packages:** one, in LightGBM 4.7.0 (CVE-2026-92786). A crafted model file can corrupt memory. 4.7.0 is the
+  latest release, so there is no fix to install. The app only loads models made on this machine, and files that don't
+  match their recorded hash are refused before loading. Models saved before hashes existed are not protected. **Don't
+  load a model file from anyone else.**

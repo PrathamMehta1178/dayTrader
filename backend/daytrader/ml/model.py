@@ -6,12 +6,16 @@ the default version. Proposals record which version scored them.
 
 SHAP values come from LightGBM's built-in TreeSHAP (`pred_contrib=True`): one contribution per
 feature in log-odds space, plus a bias term; they sum exactly to the model's raw output.
+
+A version can hold several models that differ only in their random seed. Their predictions are averaged,
+as in the evaluation. The SHAP values shown are then averages too, and their sum is close to, but not
+exactly, the log-odds of the averaged probability.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
-import math
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -74,7 +78,7 @@ def new_version() -> str:
 
 
 def save_model(
-    model: lgb.LGBMModel,
+    model: lgb.LGBMModel | list[lgb.LGBMModel],
     report: dict,
     dataset_name: str,
     version: str | None = None,
@@ -87,7 +91,10 @@ def save_model(
     version = version or new_version()
     d = MODEL_DIR / version
     d.mkdir(parents=True, exist_ok=True)
-    model.booster_.save_model(str(d / "model.txt"))
+    models = model if isinstance(model, list) else [model]
+    files = ["model.txt", *(f"model-{i}.txt" for i in range(1, len(models)))]
+    for m, name in zip(models, files):
+        m.booster_.save_model(str(d / name))
     from .dataset import DATASET_DIR
 
     meta = {
@@ -101,8 +108,9 @@ def save_model(
         "provenance": {
             "git": git_revision(),
             "dataset_sha256": file_sha256(DATASET_DIR / f"{dataset_name}.parquet"),
-            "model_sha256": file_sha256(d / "model.txt"),
-            "params": model.get_params(),
+            "model_sha256": {name: file_sha256(d / name) for name in files},
+            "params": models[0].get_params(),
+            "seeds": [m.get_params().get("random_state") for m in models],
             "versions": library_versions(),
         },
         "report": report,
@@ -124,8 +132,8 @@ def latest_version() -> str | None:
 
 
 class Scorer:
-    def __init__(self, booster: lgb.Booster, meta: dict) -> None:
-        self.booster = booster
+    def __init__(self, boosters: list[lgb.Booster], meta: dict) -> None:
+        self.boosters = boosters
         self.meta = meta
         self.features: list[str] = meta["features"]
         self.threshold: float = float(meta["threshold"])
@@ -143,23 +151,26 @@ class Scorer:
             raise FileNotFoundError("No trained model. Run `daytrader train` first.")
         d = MODEL_DIR / version
         meta = json.loads((d / "meta.json").read_text())
-        sha = file_sha256(d / "model.txt")
-        want = (meta.get("provenance") or {}).get("model_sha256")
-        if want and want != sha:  # before LightGBM parses it: a damaged file can abort the whole process
-            raise ValueError(f"model {version}: model.txt does not match the hash in meta.json")
-        s = cls(lgb.Booster(model_file=str(d / "model.txt")), meta)
-        s.sha256 = sha
+        want = (meta.get("provenance") or {}).get("model_sha256") or {"model.txt": None}  # None: older model, no hash
+        got = {name: file_sha256(d / name) for name in want}
+        # Before LightGBM parses anything: a damaged file can abort the whole process, and a crafted one
+        # can write outside its memory (CVE-2026-92786, no fixed release yet).
+        for name, sha in want.items():
+            if got[name] is None or (sha and sha != got[name]):
+                raise ValueError(f"model {version}: {name} is missing or does not match the hash in meta.json")
+        s = cls([lgb.Booster(model_file=str(d / name)) for name in want], meta)
+        s.sha256 = got["model.txt"] if len(got) == 1 else hashlib.sha256("".join(got.values()).encode()).hexdigest()
         return s
 
     def score_features(self, feats: dict[str, float], top_n: int = 6) -> MLResult:
         x = pd.DataFrame([[feats.get(k, np.nan) for k in self.features]], columns=self.features, dtype=float)
-        contrib = self.booster.predict(x, pred_contrib=True)[0]
-        raw = float(contrib.sum())
+        contribs = np.array([b.predict(x, pred_contrib=True)[0] for b in self.boosters])
+        contrib, raws = contribs.mean(0), contribs.sum(1)
         if self.score_type == "net_reg":
             # Regression output is already expected net R; there is no probability.
-            p, er = float("nan"), raw
+            p, er = float("nan"), float(raws.mean())
         else:
-            p = 1.0 / (1.0 + math.exp(-raw))
+            p = float((1.0 / (1.0 + np.exp(-raws))).mean())  # average the probabilities, not the log-odds
             if self.score_type == "net_cls_iso" and len(self.cal_x):
                 er = float(np.interp(p, self.cal_x, self.cal_y))
             elif self.score_type == "net_cls":

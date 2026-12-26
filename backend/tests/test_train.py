@@ -87,7 +87,7 @@ def test_saved_model_records_its_origin_and_detects_tampering(tmp_path, monkeypa
     d = save_model(final, report.to_dict(), "synthetic", version="v1")
     origin = json.loads((d / "meta.json").read_text())["provenance"]
     assert origin["params"]["random_state"] == 7 and origin["versions"]["lightgbm"]
-    assert Scorer.load().sha256 == origin["model_sha256"]
+    assert Scorer.load().sha256 == origin["model_sha256"]["model.txt"]
     (d / "model.txt").write_text((d / "model.txt").read_text() + "\n")
     with pytest.raises(ValueError, match="does not match"):
         Scorer.load()
