@@ -1,12 +1,13 @@
-# Research summary: eleven rounds looking for an edge
+# Research summary: twelve rounds looking for an edge
 
 **Short version:** we tried hard, and fairly, to find a day-trading strategy that makes money after trading costs on
 US stocks using free data. Nothing passed. The strategies are real and the signals are sometimes real, but the
 profit per trade is smaller than what it costs to trade. That is why every strategy in the app runs in **shadow mode**.
 
 This page is the readable version. The full lab notebook is [RESEARCH.md](RESEARCH.md); every run is a row in
-[experiments.csv](experiments.csv) (492 rows); three rounds have full reports:
-[r8_report.md](r8_report.md), [r10_report.md](r10_report.md) and [r11_report.md](r11_report.md).
+[experiments.csv](experiments.csv) (804 rows); four rounds have full reports:
+[r8_report.md](r8_report.md), [r10_report.md](r10_report.md), [r11_report.md](r11_report.md) and
+[r12_report.md](r12_report.md).
 
 - [Words you need](#words-you-need)
 - [How we tested (so we couldn't fool ourselves)](#how-we-tested-so-we-couldnt-fool-ourselves)
@@ -79,6 +80,7 @@ The holdout was never used. Nothing came close enough to justify the one look it
 | **R9** | Trade only "stocks in play" (news, gaps, volume)? | SEC 8-K catalysts, gaps, relative volume, post-earnings drift, 25 configs | Drift +20 bps over SPY in 2016-21, reversed in 2022-23 | No |
 | **R10** | Rank all 500 stocks daily, like quant funds? | 12 published signals, residual returns, 10-long / 10-short baskets | 5-day basket -0.7 bps a day in 2024-26 | No: signals real, profits not |
 | **R11** | Do stocks that move together signal each other? | 8 signals at 5- and 21-day holds, plus a pairs test, dividends included | Pairs +0.5 bps a day in 2024-26 | No: no signal passed; pairs missed by one month |
+| **R12** | Do index funds, or betting more on the strongest trades, work? | Published intraday momentum on QQQ, SPY and IWM; 1,974 filter pairs; a strength score | QQQ +2.3 bps a trade in 2024-26 [-2.5, +7.6] | A lead: positive in all three periods, recent part unproven |
 
 ## The one picture that explains it
 
@@ -129,6 +131,12 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   about +0.5 bps a day after costs in each period. It still failed the bar we set in advance, because 14 of 24 months
   were positive in 2022-23 and it needed 15. It is also tiny: about 1.4% a year.
 
+- **R12, index funds and strength.** Riding unusually large moves in QQQ made money in all three periods, because it costs
+  far less to trade than single stocks. The recent profit is small enough to be luck. Betting more on days when QQQ had
+  already moved over 1% helped, but it multiplies losses too. For single stocks, the best filter pairs of 2016-21
+  lost money afterwards, and the model's most confident picks were no better than the rest. This was a free search, so it
+  counts for less than the pre-registered rounds.
+
 ## What we learned overall
 
 1. **Costs decide intraday trading.** A few bps of slippage is bigger than the edge of any public intraday pattern on
@@ -150,6 +158,7 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   need its own pre-registered round.
 - **A second, smaller lead:** R11's pairs trade was slightly positive in all three periods. Much of the 2016-21 gain came
   from a few days in 2020, so only new data can show whether it is real.
+- **A third lead:** R12's intraday momentum on QQQ. It needs new data, not more tuning.
 - **No research round has used the holdout**, so a future candidate can get one honest final test.
 - **The forward test is running:** shadow-mode setups are scored every day in the Journal page, on data none of this
   research saw.
