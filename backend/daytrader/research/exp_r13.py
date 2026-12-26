@@ -63,6 +63,10 @@ Treasury rate. 2022-26 was seen in earlier rounds, so a pass is a lead, not proo
 
 PREDICTION. `never` wins over 90% of its closed trades and does not beat SPY, because money is stuck in losers. The trend rule cuts the
 worst drop and earns less than holding QQQ. No configuration passes.
+
+AMENDMENT 1 (after the first unlogged run and the independent check). (i) A close equal to its average is not above it: floating-point
+rounding had decided such ties, and one tie moved dip/giveup by about $3,000. (ii) That shows how much one dip account depends on luck, so
+dip buying is also run with the dips taken in random order (20 draws, kind `shuffled`), reported and logged, not judged.
 """
 
 from __future__ import annotations

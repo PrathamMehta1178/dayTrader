@@ -19,6 +19,7 @@ from .r12 import OFFSETS, load_index, noise_trades
 from .r12_gates import frame
 
 INDEX_DIR = "r13_index"
+TIE = 1 + 1e-9  # a close equal to its average is not above it, whatever the last floating-point digit says
 
 
 # ------------------------------------------------------------------------------------------------
@@ -112,12 +113,12 @@ def load_panel() -> tuple[Panel, pd.DataFrame]:
 # ------------------------------------------------------------------------------------------------
 # the stock account
 # ------------------------------------------------------------------------------------------------
-def candidates(P: Panel, entry: str, draw: int = 0, member: np.ndarray | None = None) -> list[np.ndarray]:
-    """Ranked instruments to buy after each session's close."""
+def candidates(P: Panel, entry: str, draw: int = 0, member: np.ndarray | None = None, shuffle: bool = False) -> list[np.ndarray]:
+    """Ranked instruments to buy after each session's close. `shuffle`: dips in random order (exp_r13 amendment 1)."""
     m = (P.member if member is None else member) & np.isfinite(P.c) & np.isfinite(P.ind["atr14"])
     if entry == "dip":
-        ok = m & (P.c > P.ind["sma200"]) & (P.ind["rsi2"] < 10)
-        rank = P.ind["rsi2"]
+        ok = m & (P.c > P.ind["sma200"] * TIE) & (P.ind["rsi2"] < 10)
+        rank = np.random.default_rng(draw).random(P.c.shape) if shuffle else P.ind["rsi2"]
     else:
         ok = m & (P.c > P.ind["hh"]) if entry == "breakout" else m
         rank = np.random.default_rng(draw).random(P.c.shape)
@@ -143,9 +144,9 @@ class Position:
 
 
 def simulate(P: Panel, entry: str, exit_: str, cost: float = X.COST_STOCK, draw: int = 0, member: np.ndarray | None = None,
-             rate: np.ndarray | None = None, slots: int = X.SLOTS) -> tuple[np.ndarray, pd.DataFrame, np.ndarray]:
+             rate: np.ndarray | None = None, slots: int = X.SLOTS, shuffle: bool = False) -> tuple[np.ndarray, pd.DataFrame, np.ndarray]:
     """Account value at each close, the trades, and the share of the account held in losers past their exit signal."""
-    cand, D = candidates(P, entry, draw, member), len(P.days)
+    cand, D = candidates(P, entry, draw, member, shuffle), len(P.days)
     atr, sma5 = P.ind["atr14"], P.ind["sma5"]
     cash, pos, trades = X.CASH, [], []
     eq, stuck = np.full(D, X.CASH), np.zeros(D)
@@ -187,7 +188,7 @@ def simulate(P: Panel, entry: str, exit_: str, cost: float = X.COST_STOCK, draw:
                     continue
                 p.value, p.n, p.peak = c, p.n + 1, max(p.peak, c)
                 if entry == "dip":
-                    sig = c > sma5[d, p.k]
+                    sig = c > sma5[d, p.k] * TIE
                 elif entry == "breakout":
                     sig = c < p.peak - 3 * atr[d, p.k]
                 else:
@@ -347,6 +348,7 @@ class Result:
     draws: int = 1
     stuck: float = 0.0
     draw_dd: float = 0.0
+    finals: tuple[float, ...] = ()  # each account's final value
 
     def drop(self) -> float:
         """Worst drop of a single account (the average over the draws)."""
@@ -362,8 +364,8 @@ class Result:
 
 
 def _stock_job(args) -> tuple[str, np.ndarray, pd.DataFrame, float, float]:
-    P, entry, exit_, cost, draw, member, rate = args
-    eq, t, stuck = simulate(P, entry, exit_, cost, draw, member, rate)
+    P, entry, exit_, cost, draw, member, rate, shuffle = args
+    eq, t, stuck = simulate(P, entry, exit_, cost, draw, member, rate, shuffle=shuffle)
     return f"{entry}/{exit_}", to_returns(eq), t, float(stuck[X.FIRST:].mean()), drawdown(eq)
 
 
@@ -378,7 +380,7 @@ def _run_shared(args) -> tuple:
     entry, exit_, cost, draw, kind = args
     P = _SHARED["P"]
     member = np.broadcast_to(P.member[-1], P.member.shape) if kind == "today" else None
-    return (kind, cost, *_stock_job((P, entry, exit_, cost, draw, member, _SHARED["rate"] if kind == "tbill" else None)))
+    return (kind, cost, *_stock_job((P, entry, exit_, cost, draw, member, _SHARED["rate"] if kind == "tbill" else None, kind == "shuffled")))
 
 
 def tbill(days: pd.DatetimeIndex) -> np.ndarray:
@@ -395,6 +397,7 @@ def run_all(progress=print, workers: int = 5, log: bool = True) -> tuple[str, di
     jobs = []
     for kind, cost in (("main", X.COST_STOCK), ("double", 2 * X.COST_STOCK), ("today", X.COST_STOCK), ("tbill", X.COST_STOCK)):
         jobs += [(e, x, cost, s, kind) for e in X.ENTRIES for x in X.EXITS for s in range(1 if e == "dip" else X.DRAWS)]
+    jobs += [("dip", x, X.COST_STOCK, s, "shuffled") for x in X.EXITS for s in range(X.DRAWS)]
     res: dict[tuple[str, str], Result] = {}
     parts: dict[tuple[str, str], list] = {}
     with ProcessPoolExecutor(workers, initializer=_init, initargs=({"P": P, "rate": tbill(days)},)) as pool:
@@ -403,7 +406,8 @@ def run_all(progress=print, workers: int = 5, log: bool = True) -> tuple[str, di
             parts.setdefault((kind, name), []).append((r, t, stuck, dd))
         for key, z in parts.items():
             res[key] = Result(key[1], np.mean([r for r, *_ in z], 0), pd.concat([t for _, t, *_ in z], ignore_index=True), len(z),
-                              float(np.mean([s for *_, s, _ in z])), float(np.mean([dd for *_, dd in z])))
+                              float(np.mean([s for *_, s, _ in z])), float(np.mean([dd for *_, dd in z])),
+                              tuple(float(X.CASH * np.prod(1 + r)) for r, *_ in z))
         progress("stock accounts done")
         res.update(qjob.result())
     r = to_returns(switch(spy["open"].to_numpy(), spy["close"].to_numpy(), np.ones(len(days), bool), X.COST_QQQ))
@@ -425,7 +429,7 @@ def qqq_part(days: pd.DatetimeIndex) -> dict:
     q = qqq_minutes(d)
     x = prepare_daily(d)
     o, c = d["open"].to_numpy(), d["close"].to_numpy()
-    up = (x["close"] > x["sma200"]).to_numpy()
+    up = (x["close"] > x["sma200"] * TIE).to_numpy()
     at = days.get_indexer(q["days"])
     empty = pd.DataFrame(columns=["ret", "why", "buy", "sell"])
 
@@ -457,7 +461,7 @@ def crash_test() -> dict:
     check_no_holdout([s.index[-1].date()])
     x = prepare_daily(pd.DataFrame({k: s for k in ("open", "high", "low", "close")}))
     c = s.to_numpy()
-    up = (x["close"] > x["sma200"]).to_numpy()
+    up = (x["close"] > x["sma200"] * TIE).to_numpy()
     # a decision at the close of d fills at the close of d+1: use tomorrow's close as tomorrow's "open"
     eq = {"hold": switch(c, c, np.ones(len(c), bool), X.COST_QQQ), "trend": switch(c, c, up, X.COST_QQQ)}
     eq["dip-hold"], t = dip_hold(c, c, x, X.COST_QQQ)
@@ -517,6 +521,12 @@ def report(res: dict, days: pd.DatetimeIndex, crash: dict) -> str:
     md += ["", "### Checks (what $10,000 became)", "", "| Rule | Main | Double costs | Only today's members | Cash earns T-bills |", "|---|---|---|---|---|"]
     for n in STOCK:
         md.append(f"| {n} | " + " | ".join(f"{growth(res[(k, n)].r)[-1]:,.0f}" for k in ("main", "double", "today", "tbill")) + " |")
+    md += ["", "### Dip buying with the dips taken in random order (20 accounts, amendment 1)", "",
+           "| Exit | $10,000 became, average | Lowest and highest account | " + " | ".join(X.PERIODS) + " |", "|---|---|---|" + "---|" * len(X.PERIODS)]
+    for e in X.EXITS:
+        x = res[("shuffled", f"dip/{e}")]
+        md.append(f"| {e} | {growth(x.r)[-1]:,.0f} | {min(x.finals):,.0f} to {max(x.finals):,.0f} | "
+                  + " | ".join(f"{period_return(x.r, days, *p):+.0%}" for p in X.PERIODS.values()) + " |")
     yrs = sorted(set(days.year))
     show = ["hold-SPY", "hold-QQQ", "trend", "trend+momentum", "dip-hold", "dip/normal", "dip/never", "random/normal", "random/never", "momentum/nostop", "momentum/never"]
     md += ["", "### Year by year", "", "| Year | " + " | ".join(show) + " |", "|---|" + "---|" * len(show)]
