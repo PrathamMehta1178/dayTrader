@@ -520,3 +520,13 @@ so there was no pre-registration. Choices were made on 2016-21 and read on 2022-
   Approved minus all trades was +12.4 bps there and +0.7 [-5.7, +7.9] on 2022-26. All gates made +$930 on $100,000 in 2022-26,
   against +$6,211 without the model gate. The model skipped all of the ten best days.
 - **Next, if wanted:** record QQQ trades in shadow with these exact rules. Do not tune them on these years again.
+
+### R13 summary (hold instead of selling at a loss, 2026-12-26)
+**Verdict: no pass.** Rules in `research/exp_r13.py` (committed first), full tables in `docs/r13_report.md`. 21 configurations plus sensitivity runs. Holdout not loaded.
+- **Never selling at a loss** won 99% of closed trades and turned $10,000 into $17,478 (dips), $22,540 (breakouts) and $22,014 (random stocks) from
+  October 2016 to September 2026. SPY made $41,498. On average 52-64% of the money was stuck in losers.
+- It beat selling only through lower turnover: at zero cost, selling did better for dips and random stocks.
+- **Survivorship:** using only today's index members would have shown $37,373 for dips instead of $17,478.
+- **Best, not a pass:** QQQ above its 200-day average, R12 momentum otherwise: $69,115 against $67,198 for holding QQQ, worst drop 27% against 35%. The lead comes from
+  2018 and 2022, the years behind R12's lead.
+- Nasdaq-100 since 1986: the never-sell rule won 190 of 190 trades and was stuck for 14.7 years in one of them.
