@@ -60,6 +60,10 @@ export interface MLTrail {
   model_version?: string | null;
   contributions?: Contribution[];
   base_value?: number | null;
+  score_label?: string | null;
+  probability_label?: string | null;
+  model_sha256?: string | null;
+  inputs?: Record<string, number | null>;
   [extra: string]: unknown;
 }
 

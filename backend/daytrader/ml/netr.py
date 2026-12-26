@@ -32,6 +32,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import roc_auc_score
 
 from ..research.report import N_BOOT, bootstrap_ci, split_holdout
+from .calibration import reliability
 from .features import FEATURES, REGIME_FEATURES
 
 BASE_FEATURES = [f for f in FEATURES if f not in REGIME_FEATURES]
@@ -266,6 +267,7 @@ class NetReport:
     importance_folds: pd.DataFrame | None = None
     importance_stability: dict | None = None
     iso: dict | None = None
+    test_calibration: dict | None = None  # classifiers: predicted probability vs its label, on TEST
     test_predictions: pd.DataFrame | None = None
 
     def to_dict(self) -> dict:
@@ -371,11 +373,19 @@ def run(ds: pd.DataFrame, v: Variant, test_frac: float = 0.2, n_folds: int = 4, 
         importance_folds=imp,
         importance_stability=stability(imp),
         iso={"x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()} if iso is not None else None,
+        test_calibration=None if v.target == "net_reg" else reliability(raw_te, label(t, v.target)),
         test_predictions=t[["symbol", "strategy", "side", "timestamp", "net_r"]].assign(raw=raw_te, score=score_te, selected=sel),
     )
 
 
-def fit_final(ds: pd.DataFrame, v: Variant, iso: IsotonicRegression | None = None):
-    """Production model (single model, first seed) on all DEV days (holdout excluded)."""
+def fit_final(ds: pd.DataFrame, v: Variant) -> list:
+    """Production models on all DEV days (holdout excluded): one per seed. The scorer averages them
+    exactly as `fit_predict` does, because the calibration and threshold were chosen on that average."""
+    if v.per_strategy:
+        raise ValueError("a per-strategy variant cannot be saved: the scorer loads one model for all strategies")
     ds = dev_only(ds)
-    return _fit_one(v.target, matrix(ds, v.features), label(ds, v.target), v.seeds[0] if v.seeds else 7, v.params)
+    X, y = matrix(ds, v.features), label(ds, v.target)
+    models = [_fit_one(v.target, X, y, seed, v.params) for seed in v.seeds]
+    if not models or any(m is None for m in models):
+        raise ValueError("no model to save: no seeds, or only one class in the labels")
+    return models

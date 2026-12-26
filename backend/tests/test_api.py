@@ -90,7 +90,7 @@ def make_client(sf):
     def _make(**kw):
         kw.setdefault("poll_interval", None)
         kw.setdefault("trading_client_factory", FakeBroker)
-        app = create_app(Settings(_env_file=None), sf, **kw)
+        app = create_app(Settings(_env_file=None), kw.pop("session_factory", sf), **kw)
         c = TestClient(app)
         c.__enter__()
         clients.append(c)
@@ -351,10 +351,15 @@ def test_db_poller_expires_stale(client, sf):
         assert s.get(Proposal, pid).status == "EXPIRED"
 
 
-def test_poll_loop_runs_in_background(make_client, sf):
+def test_poll_loop_runs_in_background(make_client, tmp_path):
     import time
 
-    c = make_client(poll_interval=0.05)
+    # a file, as in the real app: with one shared in-memory connection, the poller's thread can
+    # roll back the insert below half way through
+    engine = make_engine(f"sqlite:///{(tmp_path / 'poll.db').as_posix()}")
+    Base.metadata.create_all(engine)
+    sf = sessionmaker(engine, expire_on_commit=False)
+    c = make_client(poll_interval=0.05, session_factory=sf)
     with c.websocket_connect("/ws") as ws:
         ws.receive_json()
         pid = new(sf)

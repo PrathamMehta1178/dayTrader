@@ -94,10 +94,17 @@ Research added more (trend pullback, gap, RSI(2) daily swing, ORB fade) and wrap
 `FilteredStrategy` (extra filter checks), `OnTimeframe` (5/15-minute signals) and `WiderStops` (stop floors).
 
 ### ML scorer (`ml/`)
-A LightGBM model scores each setup with its expected result in **R after costs** (`ml/netr.py`). It is trained
-walk-forward with an embargo, so it never sees the future. SHAP values (`ml/model.py`) list the features that pushed
-the score up or down, and the dashboard shows them. Labels come from the same fill simulator the backtester uses
-(`backtest.simulate_fill`, `costs.py`), so training targets match what trading would have produced.
+A LightGBM model scores each setup. There are two kinds, and every score is shown with a label saying which it is:
+- **Before costs** (`ml/train.py`, target `gross_cls`, the `daytrader train` default): the chance of reaching the target
+  before the stop, turned into expected R. The only model saved so far, `20261221-150852`, is this kind.
+- **After costs** (`ml/netr.py`, the `net_*` targets): trained on net R from the backtester's fill simulator
+  (`backtest.simulate_fill`, `costs.py`), with a 1-day embargo between training and validation. Five models that differ only in random seed are averaged,
+  both when testing and when scoring.
+
+Both train walk-forward by day, drop the locked holdout first, and report on the test period how well predicted
+probabilities matched what happened (`ml/calibration.py`). SHAP values (`ml/model.py`) list the features that pushed the
+score up or down. They describe the model, not what causes prices to move. Each saved model records its code revision,
+data hash, settings and library versions, and each stored score keeps all its inputs, so it can be recomputed.
 
 ### Risk engine (`risk.py`)
 - **Sizing:** shares = (0.5% of equity) / (entry - stop), capped at 25% of equity per position and by buying power.
@@ -121,7 +128,8 @@ approvable, and later scored as a forward test. The same engine runs live (`engi
 
 ### Explanations (`explain/`)
 `explain/facts.py` turns the trail into a fact sheet, and Ollama (`qwen2.5:7b`, local and free) writes 3-5 plain
-sentences from it. `explain/validate.py` rejects any text that contains a number not in the facts. In that case, or
+sentences from it. `explain/validate.py` rejects text with a number that isn't in the facts, the wrong direction or plan
+levels, or common wording for predictions and advice. It is a rule filter, not a judge of meaning. If it rejects, or
 when Ollama is down, a template (`explain/template.py`) is used instead. **The LLM explains; it never decides.**
 
 ### Notifications (`notify/`, `followup.py`)
@@ -200,6 +208,10 @@ dayTrader has **no real-money mode**. Several independent layers each make one i
 | Clock | simulated | real |
 | Fills | `backtest.simulate_fill`: next-bar open, slippage = max(2 bps, 10% of 1-min ATR) per side | Alpaca paper fills |
 
+What the simulation leaves out: partial fills, rejected orders, halts during a trade, delays beyond the next bar, borrow
+fees on intraday shorts, and market impact beyond the slippage formula. It also enters at the next bar's open, while live
+orders default to a limit at the planned entry (`EXECUTION_ENTRY_TYPE`), so some simulated trades would not fill live.
+
 If a strategy ever passes research, its signals must be re-checked on IEX bars before it goes live: IEX prints are
 thinner, so ranges and volume differ.
 
@@ -212,7 +224,7 @@ thinner, so ranges and volume differ.
 | Score = expected R after costs | An early model ranked "wins" well (AUC 0.67) but lost money; costs dominate small intraday moves. |
 | LLM explains, never decides; numbers validated | Local, free, and it can't hallucinate a price into the rationale. |
 | Shadow mode instead of deleting strategies | Keeps the full pipeline running and turns every day into a forward test. |
-| Locked holdout from 2026-10-01 | Ten research rounds were judged without ever touching it, so one honest final look is still available. |
+| Locked holdout from 2026-10-01 | No research round has used it, so a new idea can still get one honest final look. ORB, VWAP reversion and the first ML model were already tested on part of it, before it was locked. |
 | SQLite + conditional updates | Free, zero setup, and the state machine stays correct under concurrent clicks. |
 | Everything free | Alpaca free plan, Ollama, Gmail SMTP, local SQLite. No paid service anywhere. |
 

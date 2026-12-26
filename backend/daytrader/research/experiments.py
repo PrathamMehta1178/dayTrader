@@ -9,9 +9,11 @@ things were tried (which matters when judging whether a result is luck).
 from __future__ import annotations
 
 import csv
-import subprocess
+import hashlib
+import json
+import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from typing import Any
 
@@ -20,8 +22,11 @@ import pandas as pd
 from ..config import ROOT
 from ..costs import DEFAULT_COST, CostModel
 from ..ml.dataset import DATASET_DIR, build_dataset
+from ..provenance import file_sha256, git_revision
 from ..strategies import Strategy, default_strategies
 from .report import summarize
+
+log = logging.getLogger("daytrader.research")
 
 LOG_FILE = ROOT / "docs" / "experiments.csv"
 MEGACAPS_25 = (
@@ -75,31 +80,76 @@ register(
 
 
 def _git_sha() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    except OSError:
-        return ""
+    return git_revision()
 
 
 def dataset_path(name: str):
     return DATASET_DIR / f"exp_{name}.parquet"
 
 
+def _plain(o: Any) -> Any:
+    """Objects as {type, attributes}, so equal settings give equal JSON."""
+    if callable(o) and hasattr(o, "__qualname__"):
+        return f"{o.__module__}.{o.__qualname__}"
+    if hasattr(o, "__dict__"):
+        return {"type": type(o).__qualname__, **vars(o)}
+    return sorted(map(str, o)) if isinstance(o, (set, frozenset)) else str(o)
+
+
+def fingerprint(e: Experiment, symbols: list[str]) -> str:
+    """Hash of every setting that shapes the experiment's dataset."""
+    d = {"start": e.start, "end": e.end, "symbols": sorted(symbols), "cost": e.cost, "baseline_draws": e.baseline_draws,
+         "strategies": e.strategies(), "exit_policy": e.exit_policy, "builder": e.builder}
+    return hashlib.sha256(json.dumps(d, default=_plain, sort_keys=True).encode()).hexdigest()
+
+
+def meta_path(name: str):
+    return dataset_path(name).with_suffix(".meta.json")
+
+
+def _write_meta(e: Experiment, fp: str) -> None:
+    meta = {"experiment": e.name, "built_at": datetime.now().isoformat(timespec="seconds"), "git": _git_sha(),
+            "fingerprint": fp, "sha256": file_sha256(dataset_path(e.name))}
+    meta_path(e.name).write_text(json.dumps(meta, indent=2))
+
+
+def built_at_revision(name: str) -> str | None:
+    p = meta_path(name)
+    return json.loads(p.read_text()).get("git") if p.exists() else None
+
+
+def _check_cached(e: Experiment, fp: str) -> None:
+    """A cached dataset must match the settings it is about to be reported under."""
+    p = meta_path(e.name)
+    if not p.exists():
+        log.warning("dataset for %s has no build record (built before these existed); --rebuild creates one", e.name)
+        return
+    meta = json.loads(p.read_text())
+    if meta["fingerprint"] != fp:
+        raise ValueError(f"{e.name}: settings changed since the cached dataset was built; run with --rebuild")
+    if meta["sha256"] != file_sha256(dataset_path(e.name)):
+        raise ValueError(f"{e.name}: the cached dataset file changed since it was built; run with --rebuild")
+
+
 def load_or_build(e: Experiment, workers: int = 1, rebuild: bool = False, progress=None) -> pd.DataFrame:
     from .universe import load_universe
 
     path = dataset_path(e.name)
+    symbols = e.symbols or ([] if e.builder is not None else load_universe())
+    fp = fingerprint(e, symbols)
     if path.exists() and not rebuild:
+        _check_cached(e, fp)
         return pd.read_parquet(path)
     if e.builder is not None:
         ds = e.builder(e, workers=workers, progress=progress)
         DATASET_DIR.mkdir(parents=True, exist_ok=True)
         ds.to_parquet(path)
+        _write_meta(e, fp)
         return ds
     ds = build_dataset(
         e.start,
         e.end,
-        e.symbols or load_universe(),
+        symbols,
         e.strategies(),
         progress=progress,
         cost=e.cost,
@@ -109,6 +159,7 @@ def load_or_build(e: Experiment, workers: int = 1, rebuild: bool = False, progre
     )
     DATASET_DIR.mkdir(parents=True, exist_ok=True)
     ds.to_parquet(path)
+    _write_meta(e, fp)
     return ds
 
 
@@ -140,7 +191,9 @@ def run(name: str, workers: int = 1, rebuild: bool = False, include_holdout: boo
     e = REGISTRY[name]
     ds = load_or_build(e, workers=workers, rebuild=rebuild, progress=progress)
     s = summarize(ds, include_holdout=include_holdout)
-    log_result(e, s, include_holdout)
+    built = built_at_revision(name)
+    note = f" [dataset built at {built}]" if built and built != _git_sha() else ""
+    log_result(replace(e, description=e.description + note), s, include_holdout)
     return e, ds, s
 
 

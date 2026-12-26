@@ -1,6 +1,7 @@
 """Walk-forward training and honest evaluation of the setup scorer.
 
 Protocol (all splits by trading day, never shuffled):
+0. Drop the locked research holdout (report.HOLDOUT_START onward). Never used, not even for step 5.
 1. Hold out the last `test_frac` of days as a TEST set. Nothing below looks at it until step 4.
 2. Split the remaining DEV days into `n_folds` + 1 consecutive blocks. For each fold k, train on
    blocks [0..k] and predict block k+1 → out-of-sample (OOS) predictions for most of DEV.
@@ -23,6 +24,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
+from ..research.report import HOLDOUT_START, split_holdout
+from .calibration import reliability
 from .dataset import feature_matrix
 
 PARAMS = dict(
@@ -88,6 +91,7 @@ class TrainReport:
     test_selected: dict
     by_strategy: dict
     threshold_table: list[dict] = field(default_factory=list)
+    test_calibration: dict | None = None  # P(target first) vs what happened, on TEST
     test_predictions: pd.DataFrame | None = None
 
     def to_dict(self) -> dict:
@@ -96,6 +100,9 @@ class TrainReport:
 
 
 def walk_forward(ds: pd.DataFrame, test_frac: float = 0.2, n_folds: int = 4) -> tuple[TrainReport, lgb.LGBMClassifier]:
+    ds, _ = split_holdout(ds)
+    if ds.empty:
+        raise ValueError(f"no setups before the locked holdout ({HOLDOUT_START})")
     ds = ds.sort_values("timestamp").reset_index(drop=True)
     X, y = feature_matrix(ds), ds["hit_target"].astype(int)
     rr, realized = ds["x_reward_risk"].to_numpy(), ds["r_multiple"].to_numpy()
@@ -147,6 +154,7 @@ def walk_forward(ds: pd.DataFrame, test_frac: float = 0.2, n_folds: int = 4) -> 
         test_selected=_summary(sel["r_multiple"], sel["hit_target"]),
         by_strategy=by_strategy,
         threshold_table=table,
+        test_calibration=reliability(p_test, y[test]),
         test_predictions=t[["symbol", "strategy", "side", "timestamp", "p", "exp_r", "r_multiple", "hit_target"]],
     )
 

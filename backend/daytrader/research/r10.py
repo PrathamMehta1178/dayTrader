@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from . import exp_r10 as X
-from .panel import (DATASET_DIR, HORIZONS, Wide, build_wide, ensure_beta, load_snapshot, rank_cs, repair_breaks,
+from .panel import (DATASET_DIR, Wide, build_wide, ensure_beta, load_snapshot, rank_cs, repair_breaks,
                     session_closes, target)
 from .portfolio import Book, describe, deflated_sharpe, intraday_basket, rolling_basket, slippage_matrix
 from .signals import compute, earnings_events
