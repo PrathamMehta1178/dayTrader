@@ -82,6 +82,7 @@ The holdout was never used. Nothing came close enough to justify the one look it
 | **R11** | Do stocks that move together signal each other? | 8 signals at 5- and 21-day holds, plus a pairs test, dividends included | Pairs +0.5 bps a day in 2024-26 | No: no signal passed; pairs missed by one month |
 | **R12** | Do index funds, or betting more on the strongest trades, work? | Published intraday momentum on QQQ, SPY and IWM; 1,974 filter pairs; a strength score | QQQ +2.3 bps a trade in 2024-26 [-2.5, +7.6] | A lead: positive in all three periods, recent part unproven |
 | **R13** | Is it better to hold a loser than to sell it? | Four exit rules on dips, breakouts, random stocks and QQQ momentum; trend rules; 1986-2026 crash test | $10,000 became $17,478 with dips never sold at a loss; SPY made $41,498 | No: 99% wins, but the money gets stuck |
+| **R14** | Can we tell by 10:00 which days QQQ momentum will pay? | 16 inputs known at 10:00 (gap, first half hour, VIX, events, breadth); a ridge score used as a filter and for sizing | Sizing +0.36 bps a day over every signal in 2022-26 [-1.47, +2.00]; the filter lost | No: the inputs predict how big the move is, not whether momentum pays |
 
 ## The one picture that explains it
 
@@ -143,6 +144,10 @@ models moved the blue bars a little. None of them moved the blue bars past the o
 - **R13, never selling at a loss.** The user's idea: hold a loser until it recovers. It wins 99% of closed trades, but more than half the money ends
   up stuck in stocks that haven't recovered, and it finished far behind simply owning the market. It beat selling only because it trades less.
   Testing only today's index members would have doubled the result, because the failures disappear.
+- **R14, picking the momentum days in advance.** Can what is known at 10:00 (the gap, the first half hour, VIX, Fed and CPI days,
+  how many stocks are up) tell which days QQQ momentum will pay? No input passed the test set in advance. They do say a little about
+  how big the day's move will be, but big moves go both ways: trading only the flagged days lost money against taking every signal,
+  and betting more on them made about the same.
 
 ## What we learned overall
 

@@ -549,3 +549,17 @@ Full rules, event tables, sources and predictions: `backend/daytrader/research/e
 - **Caveat:** QQQ momentum was chosen in R12 with 2022-26 in view, so a pass is a lead.
 - **Prediction:** the inputs predict how big the day's move is but not whether momentum pays; a small gain that misses the interval
   bar; news shocks such as 2025-04-09 are not flagged. Nothing passes.
+
+### R14 summary (predict trend days by 10:00, issue #86, 2026-12-26)
+**Verdict: no pass.** Rules in `research/exp_r14.py` (committed first), full tables in `docs/r14_report.md`. 34 configurations, 46 log rows. Holdout not loaded.
+- **Step A: no input survived Holm.** Best: the 14-day average range, +7.0 bps a day top minus bottom third on 2016-21 (Holm p 0.067); then the
+  prior VIX close and FOMC days (-7.2 bps a day on them). The equal-weight score therefore does not exist; only the ridge went to Step C.
+- **The inputs predict the size of the move, weakly:** a wide or busy first half hour raises the share of big moves after 10:00 by 19-24 points;
+  logistic AUC 0.66 on 2016-21, 0.55 and 0.60 afterwards. They do not predict whether momentum pays: the ridge score's rank correlation with
+  the day's result is +0.12 where fitted, -0.04 and -0.05 afterwards.
+- **Filter (top third only):** $18,741 and $14,623 behind every signal in 2022-23 and 2024-26; mean daily lead -2.8 bps [-5.0, -0.8].
+- **Sizing (2x / 1x / 0.5x):** +$5,518 and -$1,314; mean daily lead +0.36 bps [-1.47, +2.00]; worst drop 10.7% against 7.8%.
+- The score flags volatile days: 50-60% of the 20 best days were flagged later on, but 64-68% of flagged days that traded lost. 2025-04-09 was
+  in the middle third.
+- Prediction check: right on move size, on no money signal, on 2025-04-09 and on no pass; wrong on Holm survivors (0, not 1-2); the filter
+  did worse than the predicted small gain.
