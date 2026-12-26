@@ -301,3 +301,20 @@ def r12_gates(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
+def r13(
+    out: str = typer.Option("", help="Also write the markdown tables to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R13: hold a losing trade until it recovers, against selling it and against owning the market."""
+    from pathlib import Path
+
+    from .r13 import run_all
+
+    t0 = time.time()
+    md, _ = run_all(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
