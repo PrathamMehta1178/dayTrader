@@ -36,6 +36,7 @@ trade.** Only approved trades go to the broker, and only to a paper (fake-money)
 | R11 | Stocks that move together, plus pairs trading | No signal passed; pairs slightly positive but missed the bar |
 | R12 | Index momentum, and bigger bets on the strongest trades | QQQ positive in every period but recently weak; stock filters failed |
 | R13 | Holding losers until they recover | 99% win rate, but far behind owning the market |
+| R14 | Telling by 10:00 which days QQQ momentum will pay | Inputs predict how big the move is, not its direction; filtering and sizing failed |
 
 Read the plain-English story in **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)**.
 
