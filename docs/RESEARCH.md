@@ -504,3 +504,19 @@ Full specification, sanity checks and predictions: `backend/daytrader/research/e
   positive. Right that nothing passes.
 - Kept as plumbing: dividend-adjusted daily bars with a holdout guard (`data/daily.py`), a list of 26 false price breaks
   R10 did not know about, peer and pair formation (`research/links.py`), the gated runner (`research/r11.py`).
+
+### R12 summary (index momentum, strength score, sizing; exploratory, 2026-12-25)
+**Verdict: one lead, no proven edge.** Full tables: `docs/r12_report.md`. This round was a free search at the user's request,
+so there was no pre-registration. Choices were made on 2016-21 and read on 2022-23 and 2024-26. The holdout was not loaded.
+- **Lead: noise-area momentum on QQQ** (Zarattini, Aziz & Barbon 2024, rules unchanged). Net +3.4 / +6.6 / +2.3 bps a trade
+  averaged over ten clock offsets, Sharpe +0.98 / +1.78 / +0.54. The 2024-26 t-stat is 0.90. SPY faded and IWM lost.
+- **Strength = move since yesterday's close above 1%** (picked on 2016-21): Sharpe +1.12 / +1.90 / +0.69. Strong minus weak
+  in 2024-26 is not significant.
+- **Overfitting checks:** 2018 made about a third of the total and the best 10 days nearly half. On seven unseen funds it worked
+  on XLK and SMH and lost overall on DIA, XLF, XLE, GLD and TLT.
+- **Stock filter pairs:** best 50 of 1,974 went from +23.5 bps to -10.1 and -9.3 out of sample. **Strength model:** strongest
+  1% net -10.4 / -15.0 / +42.5 bps, so the sign depends on the period.
+- **Gates as a stand-in for judgement** (`r12_gates.py`, rules committed first): four walk-forward models, best on 2018-21 kept.
+  Approved minus all trades was +12.4 bps there and +0.7 [-5.7, +7.9] on 2022-26. All gates made +$930 on $100,000 in 2022-26,
+  against +$6,211 without the model gate. The model skipped all of the ten best days.
+- **Next, if wanted:** record QQQ trades in shadow with these exact rules. Do not tune them on these years again.

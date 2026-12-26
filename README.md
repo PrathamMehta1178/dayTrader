@@ -34,6 +34,7 @@ trade.** Only approved trades go to the broker, and only to a paper (fake-money)
 | R9 | Only "stocks in play" (news, gaps, volume) | Earnings drift real in 2016-21, reversed after |
 | R10 | Rank all 500 stocks daily, long/short basket | Signals real, baskets lose after costs |
 | R11 | Stocks that move together, plus pairs trading | No signal passed; pairs slightly positive but missed the bar |
+| R12 | Index momentum, and bigger bets on the strongest trades | QQQ positive in every period but recently weak; stock filters failed |
 
 Read the plain-English story in **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)**.
 
@@ -127,7 +128,7 @@ the dashboard. Other commands: `daytrader scan` (setups on a past day), `backtes
 |---|---|
 | [DEMO.md](docs/DEMO.md) | A guided tour of the app on a real past day |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it's built: components, the trading day, the proposal lifecycle, paper-only safety |
-| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What eleven research rounds found, in plain English, with charts |
+| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What twelve research rounds found, in plain English, with charts |
 | [RESEARCH.md](docs/RESEARCH.md) | The full lab notebook: protocol, pre-registrations, every result |
 | [SETUP.md](docs/SETUP.md) | Alpaca keys, Ollama, Gmail app password, login |
 
