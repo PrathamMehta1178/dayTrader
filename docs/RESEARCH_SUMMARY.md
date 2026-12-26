@@ -137,6 +137,8 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   already moved over 1% helped, but it multiplies losses too. For single stocks, the best filter pairs of 2016-21
   lost money afterwards, and the model's most confident picks were no better than the rest. This was a free search, so it
   counts for less than the pre-registered rounds.
+  A hypothetical run through the app's model, risk and budget gates did not help: in 2022-26 a $100,000 account made about $930
+  with the model gate and $6,211 without it, because the model skipped the few big days that make the profit.
 
 ## What we learned overall
 

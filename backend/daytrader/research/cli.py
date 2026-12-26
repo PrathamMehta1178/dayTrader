@@ -282,3 +282,22 @@ def r12(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command("r12-gates")
+def r12_gates(
+    out: str = typer.Option("", help="Also write the markdown tables to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R12: hypothetical run of the QQQ strategy through the model, risk and budget gates, approving what passes."""
+    from pathlib import Path
+
+    from . import r12, r12_gates as g
+
+    t0 = time.time()
+    log, md, _ = g.run(progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True))
+    if not no_log:
+        print(f"{r12.write_log(g.rows_for_log(log))} rows added to {r12.LOG_FILE.name}")
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")

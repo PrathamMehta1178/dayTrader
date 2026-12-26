@@ -187,3 +187,85 @@ Rules with an interval above zero in all three periods, over all three funds: 0 
 | 0.1% | -3.7 [-74.2, +44.2] (n 601) | -41.9 [-117.4, +34.7] (n 310) | +1.3 [-99.3, +128.0] (n 62) |
 
 Configurations logged: 104.
+
+## Hypothetical run through the app's gates (added 2026-12-25, rules committed before any result)
+
+**Verdict: the gates did not add value.** The question was whether the model, risk and daily-budget gates could stand in for a
+person's judgement on the QQQ strategy. Gate 1 was assumed on, in this simulation only. Rules: `research/r12_gates.py`.
+
+- **All gates, 2022-26, $100,000 account:** 75 trades, +$930 in total over almost five years. The average trade made +5.0 bps
+  with an interval of -4.3 to +15.4, so it could be luck. At the app's cost floor (4 bps) it made +$372.
+- **The model did not pick better trades on new years.** It looked excellent on 2018-21, where it was chosen: approved trades beat
+  all trades by +12.4 bps. On 2022-26 the gap was +0.7 [-5.7, +7.9]. In 2024-26 alone its approved trades lost 3.9 bps each. The
+  other three models had no reliable gain either.
+- **It skipped the days that matter.** The best 10 days made $5,773 of the $6,211 earned without the model. With it, no trade was
+  taken on any of them.
+- **The app's "one signal per side per day" rule also costs money here.** Without it the account made +$10,766 instead of +$6,211.
+  On 2025-04-09 the first long lost and the rule then blocked the long that gained 10%.
+- **Risk gate:** it blocked almost nothing. It does cap each position at 25% of the account, so profits and losses are about a quarter of
+  the $100,000-per-trade figures above. **The daily budget never blocked a trade.**
+
+2022-26 is unseen for the model, not for the strategy: QQQ was picked with those years in view. The holdout was not loaded.
+Fills at the next minute's open with no human delay are assumed, and the planned stop only sets the size.
+Rerun with `daytrader research r12-gates --no-log`.
+
+### Choosing the model on 2018-21 (QQQ, ten clocks)
+
+| Model | Approved | Net bps, approved | Net bps, all | Daily Sharpe, approved |
+|---|---|---|---|---|
+| app recipe, QQQ only | 98% | +4.8 | +4.9 | +1.26 |
+| app recipe, ten funds | 30% | +6.9 | +4.9 | +1.11 |
+| size regression, ten funds | 17% | +17.2 | +4.9 | +1.67 |
+| linear, ten funds | 11% | +6.1 | +4.9 | +0.36 |
+
+Kept: **size regression, ten funds**.
+
+### Do the approved trades beat all trades? (net bps per trade, 1 bp round trip)
+
+| Model | Years | All | Approved | Rejected | Approved minus all |
+|---|---|---|---|---|---|
+| app recipe, QQQ only | 2018-21 | +4.9 | +4.8 (98%) | +6.6 | -0.0 [-0.4, +0.3] |
+| app recipe, QQQ only | 2022-26 | +4.2 | +7.4 (35%) | +2.5 | +3.1 [-1.8, +8.0] |
+| app recipe, ten funds | 2018-21 | +4.9 | +6.9 (30%) | +4.0 | +2.0 [-2.5, +6.8] |
+| app recipe, ten funds | 2022-26 | +4.2 | +7.7 (17%) | +3.6 | +3.5 [-2.0, +9.5] |
+| **size regression, ten funds** | 2018-21 | +4.9 | +17.2 (17%) | +2.4 | +12.4 [+4.1, +22.0] |
+| **size regression, ten funds** | 2022-26 | +4.2 | +4.9 (14%) | +4.1 | +0.7 [-5.7, +7.9] |
+| linear, ten funds | 2018-21 | +4.9 | +6.1 (11%) | +4.7 | +1.2 [-13.2, +17.1] |
+| linear, ten funds | 2022-26 | +4.2 | +7.1 (1%) | +4.2 | +2.9 [-26.6, +28.2] |
+
+### $100,000 account, 2022-26, unseen by the model
+
+| Run | Trades | Win | Net bps | Profit (worst to best clock) | Sharpe | Worst drop |
+|---|---|---|---|---|---|---|
+| every signal, risk and budget gates only | 973 | 39% | +4.3 [+0.8, +8.1] | +10,766 (+6,221 to +14,152) | +1.02 | -2.9% |
+| + one signal per side per day | 692 | 39% | +3.6 [-0.5, +7.6] | +6,211 (+3,273 to +9,202) | +0.80 | -3.9% |
+| + model gate = **all gates** | 75 | 45% | +5.0 [-4.3, +15.4] | +930 (-763 to +2,150) | +0.47 | -1.5% |
+| all gates, 4 bps round trip (the app's cost floor) | 75 | 45% | +2.0 [-7.3, +12.4] | +372 (-1,337 to +1,577) | +0.19 | -1.7% |
+
+Signals per clock: model 620, repeat 301, taken 75, risk 3. Average position 25% of the starting account.
+
+| Year | All gates | Without the model gate |
+|---|---|---|
+| 2022 | +749 | +3,031 |
+| 2023 | +544 | +1,687 |
+| 2024 | -186 | +2,516 |
+| 2025 | -188 | -1,347 |
+| 2026 | +12 | +324 |
+
+### $100,000 account, 2018-21, used to choose the model
+
+| Run | Trades | Win | Net bps | Profit (worst to best clock) | Sharpe | Worst drop |
+|---|---|---|---|---|---|---|
+| every signal, risk and budget gates only | 801 | 39% | +4.8 [+1.0, +8.9] | +10,140 (+7,041 to +14,194) | +1.24 | -3.0% |
+| + one signal per side per day | 574 | 38% | +4.0 [-0.9, +8.7] | +5,932 (+3,117 to +12,620) | +0.86 | -4.6% |
+| + model gate = **all gates** | 83 | 53% | +18.2 [+6.0, +32.2] | +3,794 (+3,119 to +5,100) | +1.31 | -0.9% |
+| all gates, 4 bps round trip (the app's cost floor) | 83 | 53% | +15.2 [+3.0, +29.2] | +3,158 (+2,483 to +4,493) | +1.11 | -1.1% |
+
+Signals per clock: model 495, repeat 244, taken 83, risk 2. Average position 25% of the starting account.
+
+| Year | All gates | Without the model gate |
+|---|---|---|
+| 2018 | +2,077 | +6,133 |
+| 2019 | +423 | -192 |
+| 2020 | +316 | +491 |
+| 2021 | +978 | -500 |

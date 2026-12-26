@@ -25,6 +25,8 @@ offsets, so no lucky minute decides. Expected result: no reliable gain, because 
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 import pandas as pd
 
@@ -206,7 +208,12 @@ def summary(s: pd.DataFrame, eq: pd.DataFrame) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------
-def run(progress=print) -> tuple[list[dict], str, dict]:
+def run(progress=print, workers: int = 4) -> tuple[list[dict], str, dict]:
+    with ProcessPoolExecutor(workers) as pool:
+        return _run(progress, pool)
+
+
+def _run(progress, pool) -> tuple[list[dict], str, dict]:
     spy = load_index("SPY")
     parts, qdays = [], None
     for s in _ALL:
@@ -222,11 +229,12 @@ def run(progress=print) -> tuple[list[dict], str, dict]:
     def dset(a, b):
         return qdays[(qdays.year >= a) & (qdays.year <= b)]
 
+    progress("four models, side by side")
+    jobs = {name: pool.submit(model_gate, d, target, funds) for name, (target, funds) in CANDIDATES.items()}
     gated, choice = {}, {}
     md = ["### Choosing the model on 2018-21 (QQQ, ten clocks)", "", "| Model | Approved | Net bps, approved | Net bps, all | Daily Sharpe, approved |", "|---|---|---|---|---|"]
-    for name, (target, funds) in CANDIDATES.items():
-        progress(f"model: {name}")
-        gated[name] = q = model_gate(d, target, funds)
+    for name, job in jobs.items():
+        gated[name] = q = job.result()
         c = years(q, *CHOICE)
         x = (c["net"] * c["ok"]).groupby(c["day"]).sum().reindex(dset(*CHOICE)).fillna(0)
         choice[name] = sharpe(x)
@@ -252,11 +260,13 @@ def run(progress=print) -> tuple[list[dict], str, dict]:
         t, days = years(q, a, b), dset(a, b)
         md += ["", f"### $100,000 account, {lab}", "",
                "| Run | Trades | Win | Net bps | Profit (worst to best clock) | Sharpe | Worst drop |", "|---|---|---|---|---|---|---|"]
-        for run_name, kw in (("every signal, risk and budget gates only", dict(use_model=False, once=False)),
-                             ("+ one signal per side per day", dict(use_model=False)),
-                             ("+ model gate = **all gates**", {}),
-                             ("all gates, 4 bps round trip (the app's cost floor)", dict(cost=4.0))):
-            s, eq = accounts(t, days, **kw)
+        runs = (("every signal, risk and budget gates only", dict(use_model=False, once=False)),
+                ("+ one signal per side per day", dict(use_model=False)),
+                ("+ model gate = **all gates**", {}),
+                ("all gates, 4 bps round trip (the app's cost floor)", dict(cost=4.0)))
+        done = [pool.submit(accounts, t, days, **kw) for _, kw in runs]
+        for (run_name, kw), job in zip(runs, done):
+            s, eq = job.result()
             m = summary(s, eq)
             shift = 0 if "cost" not in kw else kw["cost"] - INDEX_COST
             md.append(f"| {run_name} | {m['trades']:.0f} | {m['win']:.0%} | {m['bps'] - shift:+.1f} [{m['lo'] - shift:+.1f}, {m['hi'] - shift:+.1f}] | "
