@@ -82,6 +82,11 @@ from the plan.
   5/15-minute resampling.
 - **`edgar.py`, `news.py`**: SEC 8-K filing times and Alpaca headlines, used by research only. EDGAR requests send a
   generic User-Agent.
+- **`news_live.py`**: `daytrader news-collect` checks Alpaca for headlines once a minute and records when *we* first saw
+  each version, plus when it was listening, so an outage never looks like a quiet day. Headlines only, saved in
+  `backend/news_live.db`, started by hand, never touches proposals or orders. The headlines fall in the locked research
+  period, so `known_at` refuses to return them until the user approves a test design. They are for personal,
+  non-commercial use under Alpaca's data terms: don't commit or share the file.
 
 ### Strategies and the decision trail (`strategies/`)
 A strategy looks at a symbol's bars and returns a `Setup` (`strategies/base.py`) when every rule passes. Each rule is
@@ -223,7 +228,7 @@ backend/daytrader/
   config.py           settings from .env (pydantic-settings)
   broker.py           the ONLY trading-client factory (paper=True, live keys refused)
   data/               historical.py (SIP cache + archive), live.py (IEX stream), daily.py, calendar.py,
-                      resample.py, edgar.py, news.py
+                      resample.py, edgar.py, news.py, news_live.py
   indicators.py       VWAP, ATR, RSI, relative volume, opening range
   strategies/         base.py (Check, Setup, Strategy), orb.py, vwap_reversion.py, research strategies,
                       filters.py / timeframe.py / stops.py wrappers
