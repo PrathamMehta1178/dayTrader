@@ -335,3 +335,24 @@ def r14(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
+def r15(
+    fetch: bool = typer.Option(False, "--fetch", help="Download the missing quotes first (hours; resumes where it stopped)"),
+    out: str = typer.Option("", help="Also write the markdown tables to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R15: what our trades really cost, from historical bid and ask prices, against the assumed cost model."""
+    from pathlib import Path
+
+    from . import r15 as r
+
+    say = r.timed(time.time())
+    if fetch:
+        r.download(say)
+        return
+    md, _ = r.run_all(say, log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")
