@@ -1,13 +1,12 @@
-# Research summary: thirteen rounds looking for an edge
+# Research summary: fourteen rounds looking for an edge
 
 **Short version:** we tried hard, and fairly, to find a day-trading strategy that makes money after trading costs on
 US stocks using free data. Nothing passed. The strategies are real and the signals are sometimes real, but the
 profit per trade is smaller than what it costs to trade. That is why every strategy in the app runs in **shadow mode**.
 
 This page is the readable version. The full lab notebook is [RESEARCH.md](RESEARCH.md); every run is a row in
-[experiments.csv](experiments.csv) (825 rows); four rounds have full reports:
-[r8_report.md](r8_report.md), [r10_report.md](r10_report.md), [r11_report.md](r11_report.md) and
-[r12_report.md](r12_report.md).
+[experiments.csv](experiments.csv) (1,174 rows); seven rounds have full reports:
+[r8_report.md](r8_report.md), [r10_report.md](r10_report.md), [r11_report.md](r11_report.md), [r12_report.md](r12_report.md), [r13_report.md](r13_report.md), [r14_report.md](r14_report.md) and [r15_report.md](r15_report.md).
 
 - [Words you need](#words-you-need)
 - [How we tested (so we couldn't fool ourselves)](#how-we-tested-so-we-couldnt-fool-ourselves)
@@ -83,13 +82,14 @@ The holdout was never used. Nothing came close enough to justify the one look it
 | **R12** | Do index funds, or betting more on the strongest trades, work? | Published intraday momentum on QQQ, SPY and IWM; 1,974 filter pairs; a strength score | QQQ +2.3 bps a trade in 2024-26 [-2.5, +7.6] | A lead: positive in all three periods, recent part unproven |
 | **R13** | Is it better to hold a loser than to sell it? | Four exit rules on dips, breakouts, random stocks and QQQ momentum; trend rules; 1986-2026 crash test | $10,000 became $17,478 with dips never sold at a loss; SPY made $41,498 | No: 99% wins, but the money gets stuck |
 | **R14** | Can we tell by 10:00 which days QQQ momentum will pay? | 16 inputs known at 10:00 (gap, first half hour, VIX, events, breadth); a ridge score used as a filter and for sizing | Sizing +0.36 bps a day over every signal in 2022-26 [-1.47, +2.00]; the filter lost | No: the inputs predict how big the move is, not whether momentum pays |
+| **R15** | What do our trades really cost? | 80,900 real bid and ask prices: a cost map of the S&P 500 and 11,186 of our own trades | Stocks cost 1.3-2.8x what we assumed intraday; QQQ about 1-2 bps, close to the assumed 1 | No result changes: ORB and VWAP lose more, QQQ momentum survives |
 
 ## The one picture that explains it
 
 ![Intraday setups: gross vs costs](img/chart_intraday_costs.png)
 
 Across every intraday version we tried, the average trade earns about **0 bps before costs**: between -4 and +3.
-Trading costs **3.4-6.2 bps** a trade. The loss *is* the cost. More data, more stocks, better filters and smarter
+The assumed cost was **3.4-6.2 bps** a trade; R15 measured **5-12 bps** with real prices. The loss *is* the cost. More data, more stocks, better filters and smarter
 models moved the blue bars a little. None of them moved the blue bars past the orange ones.
 
 ## What each round taught us
@@ -148,6 +148,9 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   how many stocks are up) tell which days QQQ momentum will pay? No input passed the test set in advance. They do say a little about
   how big the day's move will be, but big moves go both ways: trading only the flagged days lost money against taking every signal,
   and betting more on them made about the same.
+- **R15, real trading costs.** Every earlier round assumed a cost. This one looked up the real bid and ask one second after each decision. A $10,000
+  opening-range trade cost about $12 in 2024-26, not the assumed $4; a VWAP trade about $7, not $4; a QQQ trade about $1, as assumed. The first minutes after
+  the open are the worst: a mid-size stock's gap is about 44 bps at 09:31 and 5 bps at 15:45. So the single-stock results above are, if anything, too kind.
 
 ## What we learned overall
 

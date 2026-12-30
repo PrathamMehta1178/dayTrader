@@ -563,3 +563,22 @@ Full rules, event tables, sources and predictions: `backend/daytrader/research/e
   in the middle third.
 - Prediction check: right on move size, on no money signal, on 2025-04-09 and on no pass; wrong on Holm survivors (0, not 1-2); the filter
   did worse than the predicted small gain.
+
+### R15 pre-registration (what our trades really cost; written 2026-12-29 before the download)
+Full rules, sample sizes, limits and predictions: `backend/daytrader/research/exp_r15.py`.
+- **Question:** what do our trades cost at real bid and ask prices, and does that change any verdict?
+- **Cost map:** 40 sessions, 100 S&P 500 members by dollar volume plus QQQ and SPY, eight times of day.
+- **Our trades:** 120 random point-in-time tickers; 1,000 trades per strategy and period (ORB, VWAP reversion, RSI(2) dips), and every QQQ momentum trade on one
+  clock. Market orders pay the ask or get the bid one second after the decision.
+- **A verdict changes only if** net at measured cost has a 95% range above zero in both 2022-23 and 2024-26.
+- **Prediction:** QQQ and the largest stocks cost less than assumed, mid-size stocks in the first half hour cost more, ORB and VWAP still lose, no verdict changes.
+
+### R15 summary (what our trades really cost, 2026-12-30)
+**Verdict: nothing changes.** Rules in `research/exp_r15.py` (committed first), full tables in `docs/r15_report.md`. 27 configurations, 81 log rows. Holdout not loaded.
+- **Measured round-trip cost, 2016-21 / 2022-23 / 2024-26 (bps):** ORB 6.8 / 9.3 / 12.1 (assumed 4.3); VWAP 4.6 / 5.8 / 7.4 (assumed 3.6); QQQ momentum
+  1.0 / 1.8 / 1.3 (assumed 1.0); dips just after the open 78 / 70 / 96, at 09:35 19 / 23 / 36 (assumed 10).
+- **Net in 2024-26:** ORB -12.3 [-15.3, -9.2]; VWAP -7.6 [-9.2, -6.0]; QQQ momentum +3.9 [-1.1, +8.9]; dips at 09:35 +16.6 [-7.6, +40.7].
+- **Time of day matters most:** the middle fifth's average gap falls from 43.7 bps at 09:31 to 4.6 at 15:45. QQQ and SPY stay near 0.5.
+- The dips' cost at the open is an upper bound: it prices a market order just after 09:30, not the opening auction.
+- Prediction check: right on mid-size stocks, on ORB and VWAP and on no change; wrong on the largest stocks and on QQQ, which did not cost less than assumed.
+- `costs.py` is unchanged, so earlier results keep their meaning. Read single-stock results made with it as too kind.

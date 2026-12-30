@@ -37,6 +37,7 @@ trade.** Only approved trades go to the broker, and only to a paper (fake-money)
 | R12 | Index momentum, and bigger bets on the strongest trades | QQQ positive in every period but recently weak; stock filters failed |
 | R13 | Holding losers until they recover | 99% win rate, but far behind owning the market |
 | R14 | Telling by 10:00 which days QQQ momentum will pay | Inputs predict how big the move is, not its direction; filtering and sizing failed |
+| R15 | What our trades really cost, from real bid and ask prices | Single stocks cost 1.3-2.8x the assumed amount; QQQ about as assumed; no result changes |
 
 Read the plain-English story in **[docs/RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md)**.
 
@@ -130,7 +131,7 @@ the dashboard. Other commands: `daytrader scan` (setups on a past day), `backtes
 |---|---|
 | [DEMO.md](docs/DEMO.md) | A guided tour of the app on a real past day |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it's built: components, the trading day, the proposal lifecycle, paper-only safety |
-| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What thirteen research rounds found, in plain English, with charts |
+| [RESEARCH_SUMMARY.md](docs/RESEARCH_SUMMARY.md) | What fourteen research rounds found, in plain English, with charts |
 | [RESEARCH.md](docs/RESEARCH.md) | The full lab notebook: protocol, pre-registrations, every result |
 | [SETUP.md](docs/SETUP.md) | Alpaca keys, Ollama, Gmail app password, login |
 
