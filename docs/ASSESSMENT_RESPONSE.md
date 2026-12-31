@@ -80,12 +80,12 @@ running it. **Its main finding (G1) was correct, and part 1 had missed it.**
 | **M8** Two kinds of score | Correct, fixed | Each score has its own label (part 1, fix 2) |
 | **G6** Explanation checker is basic | **Correct, improved** | Five deliberately wrong explanations all passed the old checker. It now also rejects the wrong direction, swapped entry, stop or target, "all checks passed" when one failed, the wrong dollar loss, a model driver said to push the score the wrong way, and more forms of prediction and advice. The local model made the last two mistakes in real runs. It is still a set of rules: a wrong statement in other words can pass, so the recorded checks and numbers are what to trust. Fallback reasons were already stored with each proposal, but nothing summarises them |
 | **G7** Drift and model retirement | Correct, open | Same as G8 in part 1 |
-| **G8** CI checks | Partly fixed | CI now checks for syntax errors, undefined names and unused code (`ruff`). This exposed a `r8-report --out` option that did nothing, now fixed. Type checks and scheduled dependency or secret scans are still missing |
+| **G8** CI checks | Partly fixed | CI now checks for syntax errors, undefined names and unused code (`ruff`). This exposed a `r8-report --out` option that did nothing, now fixed. `security.yml` now scans for committed secrets, known holes in packages and unsafe code (CodeQL) on every pull request and weekly. A backend type check is still missing |
 | **G9** Real broker behaviour | Correct, open | Duplicate submits, partial fills, restarts and early closes have mocked tests. A real paper session is still needed (#32, #33) |
 
-## One-off scans (2026-12-25)
+## First scans (2026-12-25, repeated 2026-12-31 and now automatic)
 
-- **Secrets:** a search of the git history for Alpaca and GitHub key patterns found only the fake key in a test. `.env` was never committed.
+- **Secrets:** a search of the git history for Alpaca and GitHub key patterns found only the fake key in a test. `.env` was never committed. On 2026-12-31 gitleaks found nothing in all 104 commits on every branch.
 - **Frontend packages:** no known vulnerabilities.
 - **Backend packages:** one, in LightGBM 4.7.0 (CVE-2026-92786). A crafted model file can corrupt memory. 4.7.0 is the
   latest release, so there is no fix to install. The app only loads models made on this machine, and files that don't
