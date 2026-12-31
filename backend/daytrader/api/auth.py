@@ -74,6 +74,11 @@ def origin_of(url: str) -> str | None:
     return f"{p.scheme}://{p.netloc}" if p.scheme and p.netloc else None
 
 
+def _slow_hash(password: str, salt: bytes) -> bytes:
+    """scrypt: slow on purpose, so guessing passwords is expensive."""
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+
+
 class Auth:
     """Password check, signed session tokens, logout revocation and login throttling."""
 
@@ -88,8 +93,10 @@ class Auth:
         self.ttl_s = int(ttl_hours * 3600)
         self.clock = clock
         base = hashlib.sha256(secret.encode()).digest() if secret else os.urandom(32)
-        self._key = hmac.new(base, b"daytrader-session|" + password.encode(), hashlib.sha256).digest()
-        self._pw = hashlib.sha256(password.encode()).digest()
+        # nothing here is stored on disk; with SESSION_SECRET set, the key is the same after a restart
+        self._key = _slow_hash(password, b"daytrader-session|" + base) if password else base
+        self._salt = os.urandom(16)
+        self._pw = _slow_hash(password, self._salt) if password else b""
         self._lock = threading.Lock()
         self._revoked: dict[str, int] = {}  # nonce -> expiry
         self._failures: dict[str, list[float]] = {}
@@ -104,8 +111,7 @@ class Auth:
 
     # -- password
     def check_password(self, password: str) -> bool:
-        ok = hmac.compare_digest(hashlib.sha256(password.encode()).digest(), self._pw)
-        return self.required and ok
+        return self.required and hmac.compare_digest(_slow_hash(password, self._salt), self._pw)
 
     # -- tokens
     def _sign(self, payload: str) -> str:
