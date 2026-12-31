@@ -472,5 +472,29 @@ def serve(
     uvicorn.run("daytrader.execution.server:create_server_app", factory=True, host=host, port=port, reload=reload)
 
 
+@app.command("news-collect")
+def news_collect(
+    db: str = typer.Option("", help="File to save to (default backend/news_live.db)"),
+    every: float = typer.Option(60.0, min=30.0, help="Seconds between checks"),
+    checks: int = typer.Option(0, help="Stop after this many checks (0 = run until Ctrl+C)"),
+    status: bool = typer.Option(False, "--status", help="Show what has been collected and exit"),
+) -> None:
+    """Save live headlines with the time we first saw them. Never touches proposals or orders."""
+    import logging
+
+    from .data.news_live import NewsStore, OneTry, collect
+
+    store = NewsStore(db or None)
+    if status:
+        s = store.status()
+        console.print(f"{s['articles']} articles, {s['versions']} versions ({s['backfilled']} found late). Last good check: {s['last_ok'] or 'never'}")
+        for started, last, n, why in s["runs"]:
+            console.print(f"  listened {started} to {last}, {n} checks, {why or 'still running or cut off'}")
+        return
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    console.print(f"Collecting headlines into {store.path} (Ctrl+C to stop)")
+    collect(store, OneTry(), every=every, checks=checks or None)
+
+
 if __name__ == "__main__":
     app()
