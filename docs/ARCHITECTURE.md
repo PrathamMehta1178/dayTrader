@@ -78,6 +78,7 @@ from the plan.
 - **`historical.py`**: split-adjusted SIP minute bars from Alpaca, cached as parquet: one file per symbol-day for
   2024 onward, and a 2016-2023 archive with one file per symbol-year. The archive refuses later dates.
 - **`live.py`**: the IEX websocket (free plan, real time, about 30 symbols at once) turned into 1-minute bars.
+- **`quotes.py`**: historical bid and ask prices for research round R15, in a resumable SQLite file. It refuses any time in the holdout.
 - **`daily.py`, `calendar.py`, `resample.py`**: daily bars, the market calendar (early closes, holidays) and
   5/15-minute resampling.
 - **`edgar.py`, `news.py`**: SEC 8-K filing times and Alpaca headlines, used by research only. EDGAR requests send a
@@ -238,7 +239,7 @@ backend/daytrader/
   execution/          revalidate.py, alpaca.py, eod.py, reconcile.py, server.py
   journal/            outcomes.py (hypothetical), stats.py, wash.py
   api/                app.py, auth.py, routes_*.py, events.py (websocket)
-  research/           harness (experiments.py, report.py) and one runner per round (r6b.py ... r11.py)
+  research/           harness (experiments.py, report.py) and one runner per round (r6b.py ... r15.py)
   cli.py              `daytrader ...` commands
 frontend/src/         pages/ (Feed, Proposal, Broker, Journal, Login), components/, api/
 docs/                 README companions: DEMO, RESEARCH_SUMMARY, RESEARCH (lab notebook), SETUP
