@@ -1,4 +1,4 @@
-# Research summary: twelve rounds looking for an edge
+# Research summary: thirteen rounds looking for an edge
 
 **Short version:** we tried hard, and fairly, to find a day-trading strategy that makes money after trading costs on
 US stocks using free data. Nothing passed. The strategies are real and the signals are sometimes real, but the
@@ -81,6 +81,7 @@ The holdout was never used. Nothing came close enough to justify the one look it
 | **R10** | Rank all 500 stocks daily, like quant funds? | 12 published signals, residual returns, 10-long / 10-short baskets | 5-day basket -0.7 bps a day in 2024-26 | No: signals real, profits not |
 | **R11** | Do stocks that move together signal each other? | 8 signals at 5- and 21-day holds, plus a pairs test, dividends included | Pairs +0.5 bps a day in 2024-26 | No: no signal passed; pairs missed by one month |
 | **R12** | Do index funds, or betting more on the strongest trades, work? | Published intraday momentum on QQQ, SPY and IWM; 1,974 filter pairs; a strength score | QQQ +2.3 bps a trade in 2024-26 [-2.5, +7.6] | A lead: positive in all three periods, recent part unproven |
+| **R13** | Is it better to hold a loser than to sell it? | Four exit rules on dips, breakouts, random stocks and QQQ momentum; trend rules; 1986-2026 crash test | $10,000 became $17,478 with dips never sold at a loss; SPY made $41,498 | No: 99% wins, but the money gets stuck |
 
 ## The one picture that explains it
 
@@ -139,6 +140,9 @@ models moved the blue bars a little. None of them moved the blue bars past the o
   counts for less than the pre-registered rounds.
   A hypothetical run through the app's model, risk and budget gates did not help: in 2022-26 a $100,000 account made about $930
   with the model gate and $6,211 without it, because the model skipped the few big days that make the profit.
+- **R13, never selling at a loss.** The user's idea: hold a loser until it recovers. It wins 99% of closed trades, but more than half the money ends
+  up stuck in stocks that haven't recovered, and it finished far behind simply owning the market. It beat selling only because it trades less.
+  Testing only today's index members would have doubled the result, because the failures disappear.
 
 ## What we learned overall
 
