@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Connection, Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -30,6 +30,33 @@ def make_engine(url: str) -> Engine:
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
     return engine
+
+
+_AUDIT_TRIGGERS = {
+    f"audit_events_no_{op.lower()}": f"BEFORE {op} ON audit_events BEGIN "
+    "SELECT RAISE(ABORT, 'audit_events is append-only'); END"
+    for op in ("UPDATE", "DELETE")
+}
+
+
+@event.listens_for(Base.metadata, "after_create")
+def protect_audit_log(_target, conn: Connection, **_kw) -> None:
+    """Make SQLite itself refuse to change or delete audit events, whatever code asks. Runs on
+    every create_all, so databases made before this get it too."""
+    if conn.dialect.name == "sqlite":
+        for name, body in _AUDIT_TRIGGERS.items():
+            conn.exec_driver_sql(f"CREATE TRIGGER IF NOT EXISTS {name} {body}")
+
+
+@contextmanager
+def demo_rewrite(conn: Connection) -> Iterator[None]:
+    """For the demo scripts only: allow audit rows to be removed inside this block."""
+    for name in _AUDIT_TRIGGERS:
+        conn.exec_driver_sql(f"DROP TRIGGER IF EXISTS {name}")
+    try:
+        yield
+    finally:
+        protect_audit_log(None, conn)
 
 
 def init_db(url: str | None = None) -> Engine:

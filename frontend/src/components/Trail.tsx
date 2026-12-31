@@ -3,6 +3,8 @@ import type { AuditEvent, Check, MLTrail, RiskTrail } from "../api/types";
 import { dateTimeET, humanize, money, num } from "../lib/format";
 import { PassFail } from "./bits";
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function ChecksTable({ title, checks, caption }: { title: string; checks: Check[]; caption?: string }) {
   const failed = checks.filter((c) => !c.passed).length;
   return (
@@ -118,13 +120,13 @@ export function MLPanel({ ml, score, modelVersion }: { ml?: MLTrail | null; scor
       <dl className="kv">
         {ml?.probability != null && (
           <div>
-            <dt>P(target before stop)</dt>
+            <dt>{capitalize(ml.probability_label ?? "probability target first")}</dt>
             <dd>{(ml.probability * 100).toFixed(1)}%</dd>
           </div>
         )}
         {ml?.expected_r != null && (
           <div>
-            <dt>Expected R</dt>
+            <dt>{capitalize(ml.score_label ?? "expected R")}</dt>
             <dd>{num(ml.expected_r, 3)}</dd>
           </div>
         )}
@@ -148,7 +150,7 @@ export function MLPanel({ ml, score, modelVersion }: { ml?: MLTrail | null; scor
       {contribs.length > 0 && (
         <>
           <h3>Top feature contributions</h3>
-          <p className="muted small">Positive pushes toward “target first”, negative toward “stop first” (log-odds).</p>
+          <p className="muted small">Positive pushes the score up, negative pushes it down.</p>
           <ul className="contribs">
             {contribs.map((c) => {
               const w = (Math.abs(c.contribution) / maxAbs) * 50;

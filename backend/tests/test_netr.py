@@ -99,8 +99,8 @@ def test_scorer_round_trip_net(tmp_path, monkeypatch, target):
     ds = net_dataset(n_days=80)
     v = netr.Variant(target, target=target, seeds=(0,))
     rep = netr.run(ds, v)
-    final = netr.fit_final(ds, v)
-    save_model(final, rep.to_dict(), "syn", version="v2", features=v.features, score_type=target, calibration=rep.iso)
+    (final,) = netr.fit_final(ds, v)
+    save_model([final], rep.to_dict(), "syn", version="v2", features=v.features, score_type=target, calibration=rep.iso)
     sc = Scorer.load()
     feats = {f: 0.0 for f in FEATURES} | {"rel_volume": 3.5, "reward_risk": 2.0}
     res = sc.score_features(feats)
@@ -125,3 +125,33 @@ def test_within_strategy_and_strategy_only_diagnostics():
     assert w["orb"]["top"]["avg"] > w["orb"]["all"]["avg"]  # rel_volume signal exists inside each strategy
     so = strategy_only(rep)
     assert set(so) == {"orb", "vwap_reversion"}
+
+
+@pytest.mark.parametrize("target", netr.TARGETS)
+def test_saved_scorer_is_the_predictor_that_was_evaluated(tmp_path, monkeypatch, target):
+    """The threshold and calibration come from seed-averaged predictions, so the saved scorer must
+    average the same seeds."""
+    monkeypatch.setattr(model_mod, "MODEL_DIR", tmp_path)
+    ds = net_dataset(n_days=80)
+    v = netr.Variant(target, target=target, seeds=(0, 1, 2))
+    rep = netr.run(ds, v)
+    models = netr.fit_final(ds, v)
+    save_model(models, rep.to_dict(), "syn", version="v3", features=v.features, score_type=target, calibration=rep.iso)
+    te = netr.dev_only(ds).tail(25)
+    raw, per_seed, _ = netr.fit_predict(v, netr.dev_only(ds), te)
+    iso = netr.IsotonicRegression(out_of_bounds="clip").fit(rep.iso["x"], rep.iso["y"]) if rep.iso else None
+    want = netr.raw_to_score(v, raw, te, iso)
+    sc = Scorer.load()
+    got = [sc.score_features({f: row[f"x_{f}"] for f in v.features}).expected_r for _, row in te.iterrows()]
+    np.testing.assert_allclose(got, want, atol=1e-4)
+    assert np.abs(per_seed[0] - raw).max() > 1e-3  # one seed alone is a different predictor
+    meta = sc.meta["provenance"]
+    assert meta["seeds"] == [0, 1, 2] and set(meta["model_sha256"]) == {"model.txt", "model-1.txt", "model-2.txt"}
+    (tmp_path / "v3" / "model-2.txt").write_text("damaged")
+    with pytest.raises(ValueError, match="model-2.txt"):
+        Scorer.load()
+
+
+def test_per_strategy_variant_cannot_be_saved():
+    with pytest.raises(ValueError, match="per-strategy"):
+        netr.fit_final(net_dataset(n_days=20), netr.Variant("p", per_strategy=True))

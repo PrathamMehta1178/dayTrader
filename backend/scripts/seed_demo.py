@@ -28,7 +28,7 @@ import pandas as pd
 from sqlalchemy import delete, select
 
 from daytrader import proposals as P
-from daytrader.proposals.db import init_db, session_scope
+from daytrader.proposals.db import demo_rewrite, init_db, session_scope
 from daytrader.proposals.models import AuditEvent, Order, Proposal
 from daytrader.risk import AccountState, RiskConfig, evaluate
 from daytrader.strategies.base import Check, Setup
@@ -112,9 +112,10 @@ def clear() -> int:
     with session_scope() as s:
         ids = list(s.scalars(select(Proposal.id).where(Proposal.model_version == DEMO_VERSION)))
         if ids:
-            s.execute(delete(AuditEvent).where(AuditEvent.proposal_id.in_(ids)))
-            s.execute(delete(Order).where(Order.proposal_id.in_(ids)))
-            s.execute(delete(Proposal).where(Proposal.id.in_(ids)))
+            with demo_rewrite(s.connection()):
+                s.execute(delete(AuditEvent).where(AuditEvent.proposal_id.in_(ids)))
+                s.execute(delete(Order).where(Order.proposal_id.in_(ids)))
+                s.execute(delete(Proposal).where(Proposal.id.in_(ids)))
         return len(ids)
 
 

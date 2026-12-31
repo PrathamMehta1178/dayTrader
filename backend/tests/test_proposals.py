@@ -4,9 +4,12 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from daytrader import proposals as P
 from daytrader.proposals import IllegalTransition, ProposalExpired, ProposalNotFound, ProposalStatus as S
+from daytrader.proposals.db import demo_rewrite
 from daytrader.risk import AccountState, RiskConfig, evaluate
 from daytrader.strategies.base import Check, Setup
 
@@ -413,3 +416,47 @@ def test_expire_single_and_list_between():
     assert [p.id for p in P.list_between(*win, symbol="msft", strategy="orb", side="long")] == [b.id]
     assert P.list_between(T0 + timedelta(minutes=3), T0 + timedelta(minutes=10)) == []
     assert [p.id for p in P.list_pending_for("MSFT")] == [b.id]
+
+
+# ---------------------------------------------------------------- append-only audit log
+
+
+@pytest.mark.parametrize("sql", ["UPDATE audit_events SET note='x'", "DELETE FROM audit_events"])
+def test_database_refuses_to_rewrite_the_audit_log(db, sql):
+    p = new()
+    with pytest.raises(IntegrityError, match="append-only"), db.begin() as c:
+        c.execute(text(sql))
+    assert statuses(p.id) == [(None, "PROPOSED")]
+    P.approve(p.id, "me", now=T0)  # adding events still works
+    assert len(statuses(p.id)) == 2
+
+
+def test_existing_database_gets_the_audit_protection(tmp_path):
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    engine = P.init_db(url)
+    with engine.begin() as c:
+        for op in ("update", "delete"):
+            c.execute(text(f"DROP TRIGGER audit_events_no_{op}"))
+    new()
+    engine = P.init_db(url)
+    with pytest.raises(IntegrityError, match="append-only"), engine.begin() as c:
+        c.execute(text("DELETE FROM audit_events"))
+    engine.dispose()
+
+
+def test_demo_rewrite_restores_the_protection_even_after_an_error(db):
+    new()
+    with pytest.raises(RuntimeError), db.begin() as c, demo_rewrite(c):
+        raise RuntimeError
+    with pytest.raises(IntegrityError, match="append-only"), db.begin() as c:
+        c.execute(text("DELETE FROM audit_events"))
+    with db.begin() as c, demo_rewrite(c):
+        c.execute(text("DELETE FROM audit_events"))
+
+
+def test_size_change_at_approval_is_in_the_audit_log():
+    a, b = new(), new("MSFT")
+    P.approve(a.id, "me", now=T0, shares=100, note="half size")
+    P.approve(b.id, "me", now=T0, shares=b.shares)
+    assert P.get(a.id).events[-1].note == "half size | size 250 -> 100 shares"
+    assert P.get(b.id).events[-1].note is None

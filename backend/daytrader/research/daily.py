@@ -343,7 +343,6 @@ def moc_rows(
     bps = cost.slippage_bps(None)
     days = df.index.date
     proxy = df["close_p"].to_numpy(dtype=float)
-    closes = df["close"].to_numpy(dtype=float)
     rows = []
     last_exit = -1
     for i in range(len(df)):

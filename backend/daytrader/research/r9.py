@@ -30,7 +30,7 @@ from scipy.stats import norm
 from ..config import BACKEND
 from ..costs import DEFAULT_COST
 from .daily import DAILY_COST
-from .inplay import DEV_END, ETFS, build_scan, load_daily_full
+from .inplay import ETFS, build_scan, load_daily_full
 from .report import N_BOOT, split_holdout
 
 NY = "America/New_York"

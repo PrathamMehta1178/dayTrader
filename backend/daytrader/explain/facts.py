@@ -144,11 +144,11 @@ class Facts:
             m = self.ml
             parts = []
             if m.get("expected_r") is not None:
-                parts.append(f"expected net R {fmt(m['expected_r'], 3)}")
+                parts.append(f"{m.get('score_label') or 'expected R'} {fmt(m['expected_r'], 3)}")
             if m.get("threshold") is not None:
                 parts.append(f"threshold {fmt(m['threshold'], 3)}")
             if m.get("probability") is not None:
-                parts.append(f"probability target first {fmt(100 * m['probability'], 1)}%")
+                parts.append(f"{m.get('probability_label') or 'probability target first'} {fmt(100 * m['probability'], 1)}%")
             if m.get("passed") is not None:
                 parts.append("PASSED" if m["passed"] else "FAILED")
             out.append("Model score: " + ", ".join(parts))

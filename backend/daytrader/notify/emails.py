@@ -103,7 +103,8 @@ def plan_rows(p: dict) -> list[tuple[str, str]]:
         ("Max loss if stopped", money(f.max_loss)),
     ]
     if p.get("ml_score") is not None:
-        rows.append(("Model score (expected net R)", f"{p['ml_score']:.3f}"))
+        label = ((p.get("trail") or {}).get("ml") or {}).get("score_label") or "expected R"
+        rows.append((f"Model score ({label})", f"{p['ml_score']:.3f}"))
     return rows
 
 

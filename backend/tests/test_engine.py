@@ -144,6 +144,7 @@ def test_configured_model_missing_means_shadow():
 class _FakeResult:
     def __init__(self, er):
         self.expected_r, self.threshold, self.model_version = er, 0.05, "test"
+        self.score_label = "expected net R"
 
     @property
     def score(self):

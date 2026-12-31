@@ -31,6 +31,8 @@ in parallel with subagents in worktrees.
   as the path engine. Add a spread-aware cost: max(fixed bps, k x typical 1-min range).
 - **Clean baselines:** random-entry benchmark that draws only from times at or after the signal (or from
   random days), with the same side, stop % and RR. Every experiment reports signal vs baseline.
+- **Note (2026-12-25):** the first ML model (`20261221-150852`) was trained and tested on data through 2026-12-18, before
+  this lock existed. The holdout is not a clean test for ORB, VWAP reversion or that model.
 - **Locked test set:** freeze the most recent ~3 months (2026-10-01 onward) as a final holdout; experiments
   use dev walk-forward only. Log every experiment so we know how many things were tried.
 - **Standard report** (`research/report.py`): net avg R with 95% CI (bootstrap by day), trades/day,
