@@ -216,8 +216,9 @@ def create_app(
         try:
             with session_factory() as s:
                 s.execute(text("SELECT 1"))
-        except Exception as e:
-            db = f"error: {e}"
+        except Exception:
+            log.exception("event=health_db_error")  # details stay in the log
+            db = "error"
         return {
             "status": "ok" if db == "ok" else "degraded",
             "time": datetime.now(timezone.utc).isoformat(),
