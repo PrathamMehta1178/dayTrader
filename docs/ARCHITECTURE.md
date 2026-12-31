@@ -238,7 +238,7 @@ backend/daytrader/
   execution/          revalidate.py, alpaca.py, eod.py, reconcile.py, server.py
   journal/            outcomes.py (hypothetical), stats.py, wash.py
   api/                app.py, auth.py, routes_*.py, events.py (websocket)
-  research/           harness (experiments.py, report.py) and one runner per round (r6b.py ... r10.py)
+  research/           harness (experiments.py, report.py) and one runner per round (r6b.py ... r11.py)
   cli.py              `daytrader ...` commands
 frontend/src/         pages/ (Feed, Proposal, Broker, Journal, Login), components/, api/
 docs/                 README companions: DEMO, RESEARCH_SUMMARY, RESEARCH (lab notebook), SETUP

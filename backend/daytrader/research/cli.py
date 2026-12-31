@@ -242,3 +242,23 @@ def r10(
     print(md)
     if out:
         Path(out).write_text(md, encoding="utf-8")
+
+
+@app.command()
+def r11(
+    stage: str = typer.Option("all", help="a, b, d, check, confirm, pairs or all (all stops at the gates)"),
+    out: str = typer.Option("", help="Also write the markdown report to this file"),
+    no_log: bool = typer.Option(False, "--no-log", help="Append nothing to docs/experiments.csv"),
+) -> None:
+    """R11: pre-registered linked-stock signals, hedged baskets and the pairs test, stage by stage."""
+    from pathlib import Path
+
+    from .r11 import STAGES, run_stage
+
+    if stage not in STAGES:
+        raise typer.BadParameter(f"one of {', '.join(STAGES)}", param_hint="--stage")
+    t0 = time.time()
+    md = run_stage(stage, progress=lambda m: print(f"[{time.time() - t0:.0f}s] {m}", flush=True), log=not no_log)
+    print(md)
+    if out:
+        Path(out).write_text(md, encoding="utf-8")

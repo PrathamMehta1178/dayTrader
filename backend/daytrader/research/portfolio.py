@@ -9,12 +9,15 @@ is mean(long leg returns) - mean(short leg returns), in bps of capital.
   a hold band, a held long stays while its rank is in the top `band` of the day (short: bottom
   `band`); free slots are filled best-first. Costs are paid only on entries and exits.
 - Short borrow: `borrow_bps_year` / 252 per session on the short notional held.
-A leg whose exit price is missing (halt, delisting) earns 0 and pays the exit cost.
+A leg whose exit price is missing (halt, delisting) earns 0 and pays the exit cost. rolling_basket
+can instead mark positions at the last traded price and write named columns down to 0 on the first
+session after their last bar (`ffill`, `total_loss`: R11's missing-close rule, off by default).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -93,11 +96,33 @@ def intraday_basket(score: np.ndarray, valid: np.ndarray, entry: np.ndarray, exi
     return _finish(pd.DataFrame(rows), book)
 
 
+def forward_returns(close: np.ndarray, total_loss: Sequence[int] = ()) -> np.ndarray:
+    """(D, N) return from the mark of session d to the mark of session d+1; the last row is 0.
+    Mark = last traded close (forward fill), so a missing close earns 0 and the whole move is booked
+    when the name trades again. Columns in `total_loss` return -100% on the first session after their
+    last finite close, and 0 afterwards. A name that has not traded yet earns 0."""
+    mark = pd.DataFrame(close).ffill().to_numpy(dtype=float)
+    out = np.zeros(close.shape)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out[:-1] = mark[1:] / mark[:-1] - 1
+    out[~np.isfinite(out)] = 0.0
+    for j in total_loss:
+        bars = np.flatnonzero(np.isfinite(close[:, j]))
+        if len(bars) and bars[-1] < len(close) - 1:
+            out[bars[-1], j] = -1.0
+    return out
+
+
 def rolling_basket(score: np.ndarray, valid: np.ndarray, close: np.ndarray, slip: np.ndarray,
                    sector: np.ndarray, days: np.ndarray, band: float | None, book: Book = Book(),
-                   first: int = 0, last: int | None = None, beta: np.ndarray | None = None) -> pd.DataFrame:
+                   first: int = 0, last: int | None = None, beta: np.ndarray | None = None,
+                   ffill: bool = False, total_loss: Sequence[int] = ()) -> pd.DataFrame:
     """Decide at the close of days first..last-1 and earn close d -> close d+1. At `last` the book
-    is closed (exit costs paid). `band` None = re-pick the top/bottom k every day."""
+    is closed (exit costs paid). `band` None = re-pick the top/bottom k every day.
+    `ffill` marks positions with forward_returns; `total_loss` (columns, needs ffill) lose 100%."""
+    if len(total_loss) and not ffill:
+        raise ValueError("total_loss needs ffill=True")
+    fwd = forward_returns(close, total_loss) if ffill else None
     last = len(days) - 1 if last is None else last
     longs: list[int] = []
     shorts: list[int] = []
@@ -124,8 +149,11 @@ def rolling_basket(score: np.ndarray, valid: np.ndarray, close: np.ndarray, slip
         longs, shorts = newL, newS
         gross = 0.0
         if not final and (longs or shorts):
-            r = close[d + 1] / close[d] - 1
-            r = np.where(np.isfinite(r), r, 0.0)
+            if fwd is not None:
+                r = fwd[d]
+            else:
+                r = close[d + 1] / close[d] - 1
+                r = np.where(np.isfinite(r), r, 0.0)
             gross = (r[longs].sum() - r[shorts].sum()) / book.k
         borrow = book.borrow_bps_day / 1e4 * len(shorts) / book.k
         rows.append({"day": days[d], "gross": gross, "cost": cost, "borrow": borrow, "entries": entries,

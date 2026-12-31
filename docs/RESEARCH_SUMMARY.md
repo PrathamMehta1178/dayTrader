@@ -1,12 +1,12 @@
-# Research summary: ten rounds looking for an edge
+# Research summary: eleven rounds looking for an edge
 
 **Short version:** we tried hard, and fairly, to find a day-trading strategy that makes money after trading costs on
 US stocks using free data. Nothing passed. The strategies are real and the signals are sometimes real, but the
 profit per trade is smaller than what it costs to trade. That is why every strategy in the app runs in **shadow mode**.
 
 This page is the readable version. The full lab notebook is [RESEARCH.md](RESEARCH.md); every run is a row in
-[experiments.csv](experiments.csv) (473 rows); the two largest rounds have full reports:
-[r8_report.md](r8_report.md) and [r10_report.md](r10_report.md).
+[experiments.csv](experiments.csv) (492 rows); three rounds have full reports:
+[r8_report.md](r8_report.md), [r10_report.md](r10_report.md) and [r11_report.md](r11_report.md).
 
 - [Words you need](#words-you-need)
 - [How we tested (so we couldn't fool ourselves)](#how-we-tested-so-we-couldnt-fool-ourselves)
@@ -78,6 +78,7 @@ The holdout was never used. Nothing came close enough to justify the one look it
 | **R8** | More history, all of the S&P 500, sector tuning? | 2016-23 minute data, ~505 names a day, per-sector models and tuning, 306 configs | ORB -0.046R (-4.1 bps) on 2022-23 | No |
 | **R9** | Trade only "stocks in play" (news, gaps, volume)? | SEC 8-K catalysts, gaps, relative volume, post-earnings drift, 25 configs | Drift +20 bps over SPY in 2016-21, reversed in 2022-23 | No |
 | **R10** | Rank all 500 stocks daily, like quant funds? | 12 published signals, residual returns, 10-long / 10-short baskets | 5-day basket -0.7 bps a day in 2024-26 | No: signals real, profits not |
+| **R11** | Do stocks that move together signal each other? | 8 signals at 5- and 21-day holds, plus a pairs test, dividends included | Pairs +0.5 bps a day in 2024-26 | No: no signal passed; pairs missed by one month |
 
 ## The one picture that explains it
 
@@ -122,6 +123,11 @@ models moved the blue bars a little. None of them moved the blue bars past the o
 
   The intraday baskets trade 20 names in and out every day and pay 8-12 bps for 2-3 bps of edge. The multi-day
   baskets are long calm stocks and short jumpy ones, which made them bet against the market, and the market rose.
+- **R11, linked stocks.** For each stock, find the 10 that move most like it, then bet that it catches up with them or
+  follows them. **None of the 16 signal tests passed.** A stock that lags its peers does tend to catch up over five days,
+  but too weakly to tell from luck. A classic pairs trade (buy the cheap one of two linked stocks, short the other) made
+  about +0.5 bps a day after costs in each period. It still failed the bar we set in advance, because 14 of 24 months
+  were positive in 2022-23 and it needed 15. It is also tiny: about 1.4% a year.
 
 ## What we learned overall
 
@@ -142,6 +148,8 @@ models moved the blue bars a little. None of them moved the blue bars past the o
 - **One lead, not a result:** after R10, hedging the 5-day basket's market exposure with SPY made +11.8 bps a day
   in 2024-26 (Sharpe 1.22), but it lost 5.2 bps a day in 2022-23. It was chosen after seeing the data, so it would
   need its own pre-registered round.
-- **The holdout is still unused**, so a future candidate can get one honest final test.
+- **A second, smaller lead:** R11's pairs trade was slightly positive in all three periods. Much of the 2016-21 gain came
+  from a few days in 2020, so only new data can show whether it is real.
+- **No research round has used the holdout**, so a future candidate can get one honest final test.
 - **The forward test is running:** shadow-mode setups are scored every day in the Journal page, on data none of this
   research saw.
